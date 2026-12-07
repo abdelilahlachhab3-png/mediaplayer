@@ -1,0 +1,105 @@
+# 🎵 MediaPlayer
+
+Lecteur **audio et vidéo** pour **PC et téléphone** (Android et iPhone), avec **téléchargement pour l'écoute hors-ligne**.
+C'est une application web installable (PWA) : on l'ouvre dans le navigateur, puis on peut l'installer comme une vraie application.
+
+## Lancer l'application
+
+Il faut [Node.js](https://nodejs.org) 18 ou plus récent. Aucune autre installation n'est nécessaire.
+
+```bash
+npm start
+```
+
+Le terminal affiche deux adresses :
+
+- **Sur le PC** : `http://localhost:8080`
+- **Sur le téléphone** : `http://192.168.x.x:8080`. Le téléphone doit être sur le **même Wi-Fi** que le PC.
+
+### Installer comme une application
+- **PC (Chrome / Edge)** : bouton **Installer** dans l'application, ou l'icône ⊕ dans la barre d'adresse.
+- **Android (Chrome)** : menu ⋮ → **Ajouter à l'écran d'accueil**.
+- **iPhone (Safari)** : bouton Partager → **Sur l'écran d'accueil**.
+
+> Le mode hors-ligne complet et le bouton « Installer » demandent une connexion sécurisée (HTTPS ou `localhost`).
+> Sur le téléphone en `http://192.168…`, la lecture et les téléchargements marchent, mais l'application ne s'ouvre pas sans le serveur.
+> Pour une installation complète sur téléphone, mettez le dossier `public/` sur un hébergeur HTTPS gratuit
+> (GitHub Pages, Netlify, Vercel…).
+
+## Mettre en ligne avec GitHub Pages (pour installer sur téléphone)
+
+Le contenu de `public/` est publié sur la branche `gh-pages`, que GitHub Pages sert en HTTPS.
+
+**Première fois** (crée le dépôt, publie et active Pages) :
+```bash
+git add -A && git commit -m "MediaPlayer"
+gh repo create mediaplayer --public --source . --push
+npm run deploy
+gh api -X POST repos/{owner}/mediaplayer/pages -f "source[branch]=gh-pages" -f "source[path]=/"
+```
+L'adresse est `https://<votre-compte>.github.io/mediaplayer/` (comptez 1 à 2 minutes à la première publication).
+
+**Mises à jour** : modifiez les fichiers, puis
+```bash
+git add -A && git commit -m "Mise à jour" && git push && npm run deploy
+```
+Sur le téléphone, l'application installée se met à jour toute seule à l'ouverture suivante.
+Pensez à changer `CACHE = 'mediaplayer-vN'` dans `public/sw.js` à chaque mise à jour.
+
+**Installer sur Android** : ouvrir l'adresse dans Chrome → menu ⋮ → **Installer l'application**.
+
+En ligne, le relais `/proxy` du serveur n'existe pas : le Coran (mp3quran.net) et les sites qui autorisent
+le téléchargement direct fonctionnent, les autres demandent la version locale (`npm start`).
+
+## Fonctionnalités
+
+| | |
+|---|---|
+| ▶️ **Lecture** | MP3, M4A, AAC, WAV, OGG, OPUS, FLAC, MP4, WebM, MOV… (selon le navigateur) |
+| 📂 **Fichiers locaux** | Bouton « Ouvrir des fichiers » ou glisser-déposer. Les fichiers restent dans la bibliothèque. |
+| 🔗 **Liens** | Lecture en streaming ou **téléchargement** d'un lien direct vers un fichier audio ou vidéo |
+| ⬇️ **Hors-ligne** | Les médias téléchargés sont stockés dans l'appareil (IndexedDB) et se lisent sans Internet |
+| 💾 **Enregistrer** | Copie le média dans le dossier Téléchargements de l'appareil |
+| 📤 **Partager** | Envoie le fichier vers une autre application (téléphone) |
+| 🎛️ **Contrôles** | Aléatoire, répétition (tout / un), vitesse 0.5×–2×, volume, plein écran, image dans l'image |
+| 📱 **Écran verrouillé** | Commandes depuis l'écran verrouillé, le casque Bluetooth et les touches multimédia |
+| 🔍 **Bibliothèque** | Recherche et filtres Tout / Audio / Vidéo / Hors-ligne / Playlists |
+| 📜 **Playlists** | Créer, renommer, réordonner ; menu ⋮ d'un média → « Ajouter à une playlist » |
+| ⏯️ **Reprise** | Les médias de 5 min ou plus reprennent là où ils s'étaient arrêtés |
+| 🌙 **Minuteur de veille** | Arrêt après 5 à 90 min ou à la fin du média, avec baisse progressive du volume |
+| 📖 **Coran (mp3quran.net)** | Chercher un récitateur ou coller le lien de sa page, choisir les sourates, tout télécharger |
+| ↗️ **Partage Android** | Après installation, « Partager un lien → MediaPlayer » ouvre directement le lien |
+
+### Raccourcis clavier (PC)
+`Espace` lecture/pause · `←` `→` reculer/avancer de 5 s · `↑` `↓` volume · `N` suivant · `P` précédent · `M` muet · `F` plein écran · `S` aléatoire · `R` répéter
+
+## Comment fonctionne le téléchargement
+1. L'application essaie d'abord de télécharger le fichier directement depuis le navigateur.
+2. Si le site source le bloque (CORS), elle passe par le petit serveur (`/proxy`), qui télécharge le fichier à sa place.
+
+Les téléchargements se font 2 par 2 ; les autres attendent leur tour (bouton « Tout annuler »).
+
+### Coran depuis mp3quran.net
+Bouton **Coran** → tapez le nom du récitateur (arabe ou lettres latines) ou collez le lien de sa page
+(ex. `https://www.mp3quran.net/ar/mstfa-ghrby-wrsh`) → cochez les sourates → **Télécharger**.
+L'application utilise l'API publique `https://mp3quran.net/api/v3`. Une playlist au nom du récitateur est créée
+dans l'ordre des sourates. On peut l'écouter tout de suite en ligne, et chaque sourate passe « hors-ligne » une fois téléchargée.
+Cela marche aussi sur téléphone sans le serveur, car mp3quran.net autorise le téléchargement direct.
+
+⚠️ Seuls les **liens directs vers un fichier** (se terminant souvent par `.mp3`, `.mp4`…) sont pris en charge.
+Les pages de plateformes de streaming (YouTube, Spotify…) ne sont pas des fichiers : leurs conditions d'utilisation interdisent généralement le téléchargement.
+Téléchargez uniquement des contenus que vous avez le droit d'utiliser.
+
+## Structure
+
+```
+server.js              serveur (fichiers + relais de téléchargement), sans dépendance
+public/index.html      interface
+public/style.css       styles adaptés au PC et au téléphone
+public/app.js          lecteur, bibliothèque, téléchargements
+public/sw.js           service worker (mode hors-ligne)
+public/manifest.webmanifest
+scripts/make-icons.js  génère les icônes PNG (npm run icons)
+```
+
+Pour changer le port : `PORT=3000 npm start` (PowerShell : `$env:PORT=3000; npm start`).

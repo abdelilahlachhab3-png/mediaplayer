@@ -1,0 +1,13 @@
+{
+  "name": "mediaplayer",
+  "version": "1.0.0",
+  "description": "Lecteur audio/vidéo (PWA) pour PC et téléphone, avec téléchargement hors-ligne",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "icons": "node scripts/make-icons.js",
+    "deploy": "git subtree push --prefix public origin gh-pages"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

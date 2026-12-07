@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MediaPlayer</title>
+  <meta name="description" content="Lecteur audio et vidéo pour PC et téléphone, avec téléchargement hors-ligne.">
+  <meta name="theme-color" content="#0f0f17">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="32" height="32">
+      <span>MediaPlayer</span>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      <input id="search" type="search" placeholder="Rechercher…" autocomplete="off">
+    </label>
+    <div class="top-actions">
+      <button id="btn-install" class="btn ghost" hidden data-icon="install"><span class="lbl">Installer</span></button>
+      <button id="btn-quran" class="btn" data-icon="quran" title="Importer depuis mp3quran.net"><span class="lbl">Coran</span></button>
+      <button id="btn-url" class="btn" data-icon="link"><span class="lbl">Ajouter un lien</span></button>
+      <button id="btn-open" class="btn primary" data-icon="add"><span class="lbl">Ouvrir des fichiers</span></button>
+      <input id="file-input" type="file" accept="audio/*,video/*,.mkv,.flac,.opus,.m4a" multiple hidden>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" id="stage">
+      <video id="player" playsinline preload="metadata"></video>
+      <div class="audio-art" aria-hidden="true">
+        <div class="disc"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></div>
+        <div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="stage-empty" id="stage-empty">
+        <img src="icons/icon.svg" alt="" width="72" height="72">
+        <h1>Bienvenue</h1>
+        <p>Ouvrez des fichiers audio ou vidéo, glissez-les ici,<br>ou ajoutez un lien pour l'écouter ou le télécharger.</p>
+      </div>
+      <button class="stage-play" id="stage-play" aria-label="Lecture / pause"></button>
+    </section>
+
+    <aside class="library">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-filter="all">Tout</button>
+        <button class="tab" data-filter="audio">Audio</button>
+        <button class="tab" data-filter="video">Vidéo</button>
+        <button class="tab" data-filter="offline">Hors-ligne</button>
+        <button class="tab" data-filter="playlists">Playlists</button>
+      </div>
+      <div class="list-head" id="list-head" hidden></div>
+      <ul id="list" class="list"></ul>
+      <div class="storage" id="storage"></div>
+    </aside>
+  </main>
+
+  <footer class="controls" id="controls">
+    <div class="seek-row">
+      <span id="t-cur" class="time">0:00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position">
+      <span id="t-dur" class="time">0:00</span>
+    </div>
+    <div class="ctrl-row">
+      <div class="now">
+        <div class="now-title" id="np-title">Aucun média</div>
+        <div class="now-sub" id="np-sub">—</div>
+      </div>
+      <div class="transport">
+        <button class="icon-btn" id="btn-shuffle" data-icon="shuffle" title="Aléatoire (S)"></button>
+        <button class="icon-btn" id="btn-prev" data-icon="prev" title="Précédent (P)"></button>
+        <button class="icon-btn big" id="btn-play" data-icon="play" title="Lecture / pause (Espace)"></button>
+        <button class="icon-btn" id="btn-next" data-icon="next" title="Suivant (N)"></button>
+        <button class="icon-btn" id="btn-repeat" data-icon="repeat" title="Répéter (R)"><b class="badge" id="repeat-one" hidden>1</b></button>
+      </div>
+      <div class="extras">
+        <button class="icon-btn" id="btn-mute" data-icon="volume" title="Muet (M)"></button>
+        <input id="volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume">
+        <select id="speed" title="Vitesse" aria-label="Vitesse de lecture">
+          <option value="0.5">0.5×</option><option value="0.75">0.75×</option>
+          <option value="1" selected>1×</option><option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option><option value="2">2×</option>
+        </select>
+        <button class="icon-btn" id="btn-sleep" data-icon="timer" title="Minuteur de veille"><b class="badge" id="sleep-badge" hidden></b></button>
+        <button class="icon-btn" id="btn-pip" data-icon="pip" title="Image dans l'image"></button>
+        <button class="icon-btn" id="btn-full" data-icon="fullscreen" title="Plein écran (F)"></button>
+      </div>
+    </div>
+  </footer>
+
+  <div class="downloads" id="downloads" hidden>
+    <div class="downloads-head">Téléchargements<span id="dl-count"></span>
+      <button type="button" class="dl-cancel-all" id="dl-cancel-all" hidden>Tout annuler</button></div>
+    <ul id="dl-list"></ul>
+  </div>
+
+  <dialog id="url-dialog">
+    <form method="dialog" class="dialog-body">
+      <h2>Ajouter un lien</h2>
+      <p class="hint">Lien direct vers un fichier audio ou vidéo (.mp3, .mp4, .webm, .m4a, .ogg…).</p>
+      <label>Adresse (URL)
+        <input id="url-input" type="url" required placeholder="https://exemple.com/musique.mp3">
+      </label>
+      <label>Nom (facultatif)
+        <input id="url-name" type="text" placeholder="Mon morceau">
+      </label>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn ghost" formnovalidate>Annuler</button>
+        <button value="stream" class="btn" data-icon="play">Lire en streaming</button>
+        <button value="download" class="btn primary" data-icon="download">Télécharger</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="pl-dialog">
+    <form method="dialog" class="dialog-body">
+      <h2>Ajouter à une playlist</h2>
+      <p class="hint" id="pl-dialog-item"></p>
+      <ul id="pl-choices" class="check-list"></ul>
+      <div class="pl-new">
+        <input id="pl-new-name" type="text" placeholder="Nouvelle playlist…" autocomplete="off">
+        <button type="button" class="btn" id="pl-new-btn">Créer</button>
+      </div>
+      <div class="dialog-actions">
+        <button value="ok" class="btn primary">Terminé</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="mq-dialog">
+    <form method="dialog" class="dialog-body">
+      <h2>Coran — mp3quran.net</h2>
+      <div id="mq-pick">
+        <p class="hint">Cherchez un récitateur (en arabe ou en français), ou collez le lien de sa page mp3quran.net.</p>
+        <input id="mq-search" type="search" placeholder="مصطفى غربي, Gharbi, ou https://www.mp3quran.net/ar/…" autocomplete="off">
+        <ul id="mq-results" class="mq-results"></ul>
+      </div>
+      <div id="mq-surahs" hidden>
+        <div class="mq-bar">
+          <button type="button" class="icon-btn" id="mq-back" data-icon="back" title="Retour"></button>
+          <div id="mq-title" class="mq-title"></div>
+          <label class="mq-all"><input type="checkbox" id="mq-all" checked> Tout</label>
+        </div>
+        <ul id="mq-list" class="check-list mq-list"></ul>
+        <p class="hint">Les sourates sont ajoutées à une playlist au nom du récitateur. Le Coran complet occupe environ 1 à 3 Go.</p>
+      </div>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn ghost" formnovalidate>Fermer</button>
+        <button type="button" class="btn" id="mq-stream" data-icon="play" hidden>Écouter en ligne</button>
+        <button type="button" class="btn primary" id="mq-download" data-icon="download" hidden>Télécharger</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="menu" id="menu" role="menu" hidden></div>
+  <div class="drop-overlay" id="drop-overlay"><div>Déposez vos fichiers audio / vidéo ici</div></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
