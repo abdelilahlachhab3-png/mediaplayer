@@ -52,6 +52,31 @@ Pensez à changer `CACHE = 'mediaplayer-vN'` dans `public/sw.js`, et `APP_VERSIO
 En ligne, le relais `/proxy` du serveur n'existe pas : le Coran (mp3quran.net) et les sites qui autorisent
 le téléchargement direct fonctionnent, les autres demandent la version locale (`npm start`).
 
+## Application Android (Google Play)
+
+L'application Android est une **TWA** (Trusted Web Activity) générée avec [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) :
+elle ouvre le site publié en plein écran, donc chaque mise à jour du site met aussi à jour l'application.
+
+| Fichier | Rôle |
+|---|---|
+| `android/twa-manifest.json` | Réglages Android (identifiant `io.github.abdelilahlachhab3.mediaplayer`, nom, couleurs, version) |
+| `android/upload.keystore` + `CLE-SIGNATURE-A-SAUVEGARDER.txt` | Clé de signature et mot de passe — **non publiés** (`.gitignore`), à sauvegarder |
+| `android/app-release-bundle.aab` | Fichier à envoyer dans la Play Console |
+| `android/app-release-signed.apk` | Pour tester directement sur un téléphone |
+| `site-racine/` | Contenu du dépôt `<compte>.github.io` : `/.well-known/assetlinks.json` relie l'application au site |
+| `play-store/` | Icône, bannière, captures (FR/EN/AR) et textes de la fiche (`FICHE-PLAY-STORE.md`) |
+| `public/confidentialite.html` | Politique de confidentialité (lien demandé par Google) |
+
+**Reconstruire** (outils installés dans `%USERPROFILE%\.bubblewrap` : JDK 17, SDK Android, Bubblewrap) :
+```powershell
+cd android
+$env:BUBBLEWRAP_KEYSTORE_PASSWORD = "<mot de passe>"; $env:BUBBLEWRAP_KEY_PASSWORD = "<mot de passe>"
+$env:Path = "$PWD;$env:Path"
+node "$env:USERPROFILE\.bubblewrap\cli\node_modules\@bubblewrap\cli\bin\bubblewrap.js" update --skipVersionUpgrade
+node "$env:USERPROFILE\.bubblewrap\cli\node_modules\@bubblewrap\cli\bin\bubblewrap.js" build --skipPwaValidation
+```
+Avant chaque nouvel envoi au Play Store, augmentez `appVersionCode` (et `appVersionName`) dans `twa-manifest.json`.
+
 ## Fonctionnalités
 
 | | |

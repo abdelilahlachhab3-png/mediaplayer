@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.abdelilahlachhab3.mediaplayer",
+      "sha256_cert_fingerprints": [
+        "0F:14:98:C8:FC:7D:D0:3D:B6:64:46:60:B6:31:50:58:D8:C0:DA:F2:B8:2A:75:72:10:48:90:9E:E4:57:54:81"
+      ]
+    }
+  }
+]

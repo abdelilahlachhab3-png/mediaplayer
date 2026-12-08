@@ -1,0 +1,75 @@
+{
+    "packageId":  "io.github.abdelilahlachhab3.mediaplayer",
+    "host":  "abdelilahlachhab3-png.github.io",
+    "name":  "MediaPlayer",
+    "launcherName":  "MediaPlayer",
+    "display":  "standalone",
+    "themeColor":  "#0F0F17",
+    "themeColorDark":  "#0F0F17",
+    "navigationColor":  "#0F0F17",
+    "navigationColorDark":  "#0F0F17",
+    "navigationDividerColor":  "#000000",
+    "navigationDividerColorDark":  "#000000",
+    "backgroundColor":  "#0F0F17",
+    "enableNotifications":  false,
+    "startUrl":  "/mediaplayer/",
+    "iconUrl":  "https://abdelilahlachhab3-png.github.io/mediaplayer/icons/icon-512.png",
+    "maskableIconUrl":  "https://abdelilahlachhab3-png.github.io/mediaplayer/icons/icon-512.png",
+    "splashScreenFadeOutDuration":  300,
+    "signingKey":  {
+                       "path":  "./upload.keystore",
+                       "alias":  "upload"
+                   },
+    "appVersionName":  "2.0",
+    "appVersionCode":  1,
+    "shortcuts":  [
+
+                  ],
+    "generatorApp":  "bubblewrap-cli",
+    "webManifestUrl":  "https://abdelilahlachhab3-png.github.io/mediaplayer/manifest.webmanifest",
+    "fallbackType":  "customtabs",
+    "features":  {
+
+                 },
+    "alphaDependencies":  {
+                              "enabled":  false
+                          },
+    "enableSiteSettingsShortcut":  false,
+    "isChromeOSOnly":  false,
+    "isMetaQuest":  false,
+    "fullScopeUrl":  "https://abdelilahlachhab3-png.github.io/mediaplayer/",
+    "minSdkVersion":  24,
+    "shareTarget":  {
+                        "action":  "https://abdelilahlachhab3-png.github.io/mediaplayer/",
+                        "method":  "GET",
+                        "params":  {
+                                       "title":  "title",
+                                       "text":  "text",
+                                       "url":  "url"
+                                   }
+                    },
+    "orientation":  "default",
+    "fingerprints":  [
+                         {
+                             "value":  "0F:14:98:C8:FC:7D:D0:3D:B6:64:46:60:B6:31:50:58:D8:C0:DA:F2:B8:2A:75:72:10:48:90:9E:E4:57:54:81",
+                             "name":  "upload"
+                         }
+                     ],
+    "additionalTrustedOrigins":  [
+
+                                 ],
+    "retainedBundles":  [
+
+                        ],
+    "protocolHandlers":  [
+
+                         ],
+    "fileHandlers":  [
+
+                     ],
+    "launchHandlerClientMode":  "",
+    "displayOverride":  [
+
+                        ],
+    "appVersion":  "2.0"
+}
