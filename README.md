@@ -67,6 +67,9 @@ le téléchargement direct fonctionnent, les autres demandent la version locale 
 | ✏️ **Renommer** | Menu ⋮ d'un média → « Renommer » : titre et artiste / récitateur |
 | 📜 **Playlists** | Créer, renommer, réordonner ; menu ⋮ d'un média → « Ajouter à une playlist » |
 | ⏯️ **Reprise** | Les médias de 5 min ou plus reprennent là où ils s'étaient arrêtés |
+| 🔁 **Répéter un passage (A-B)** | 1er clic sur A-B = début, 2e clic = fin ; ensuite menu : 3, 5, 7, 10 fois ou sans fin (mémorisation) |
+| ⏪ **±10 s** | Boutons reculer / avancer de 10 secondes (touches `J` / `L` sur PC) |
+| 💾 **Stockage** | « Gérer » en bas de la bibliothèque : place prise par playlist, « Libérer » garde les médias en écoute en ligne |
 | 🌙 **Minuteur de veille** | Arrêt après 5 à 90 min ou à la fin du média, avec baisse progressive du volume |
 | 📖 **Coran (mp3quran.net)** | Chercher un récitateur ou coller le lien de sa page, choisir les sourates, tout télécharger |
 | ↗️ **Partage Android** | Après installation, « Partager un lien → MediaPlayer » ouvre directement le lien |
