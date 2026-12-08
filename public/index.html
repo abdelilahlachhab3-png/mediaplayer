@@ -119,6 +119,22 @@
     </form>
   </dialog>
 
+  <dialog id="rename-dialog">
+    <form method="dialog" class="dialog-body">
+      <h2>Renommer</h2>
+      <label>Titre
+        <input id="rename-name" type="text" required dir="auto" autocomplete="off">
+      </label>
+      <label>Artiste / récitateur (facultatif)
+        <input id="rename-artist" type="text" dir="auto" autocomplete="off">
+      </label>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn ghost" formnovalidate>Annuler</button>
+        <button value="ok" class="btn primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="pl-dialog">
     <form method="dialog" class="dialog-body">
       <h2>Ajouter à une playlist</h2>

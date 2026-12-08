@@ -64,6 +64,7 @@ le téléchargement direct fonctionnent, les autres demandent la version locale 
 | 🎛️ **Contrôles** | Aléatoire, répétition (tout / un), vitesse 0.5×–2×, volume, plein écran, image dans l'image |
 | 📱 **Écran verrouillé** | Commandes depuis l'écran verrouillé, le casque Bluetooth et les touches multimédia |
 | 🔍 **Bibliothèque** | Recherche et filtres Tout / Audio / Vidéo / Hors-ligne / Playlists |
+| ✏️ **Renommer** | Menu ⋮ d'un média → « Renommer » : titre et artiste / récitateur |
 | 📜 **Playlists** | Créer, renommer, réordonner ; menu ⋮ d'un média → « Ajouter à une playlist » |
 | ⏯️ **Reprise** | Les médias de 5 min ou plus reprennent là où ils s'étaient arrêtés |
 | 🌙 **Minuteur de veille** | Arrêt après 5 à 90 min ou à la fin du média, avec baisse progressive du volume |
