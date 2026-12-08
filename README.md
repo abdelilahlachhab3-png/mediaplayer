@@ -72,9 +72,14 @@ elle ouvre le site publié en plein écran, donc chaque mise à jour du site met
 cd android
 $env:BUBBLEWRAP_KEYSTORE_PASSWORD = "<mot de passe>"; $env:BUBBLEWRAP_KEY_PASSWORD = "<mot de passe>"
 $env:Path = "$PWD;$env:Path"
-node "$env:USERPROFILE\.bubblewrap\cli\node_modules\@bubblewrap\cli\bin\bubblewrap.js" update --skipVersionUpgrade
 node "$env:USERPROFILE\.bubblewrap\cli\node_modules\@bubblewrap\cli\bin\bubblewrap.js" build --skipPwaValidation
 ```
+
+⚠️ Ne pas lancer `bubblewrap update` : il régénère `app/build.gradle` et `AndroidManifest.xml` et efface deux correctifs indispensables (sinon l'appli se ferme au lancement) :
+- `proguardFiles ... 'proguard-rules.pro'` dans `app/build.gradle` + le fichier `app/proguard-rules.pro` ;
+- la déclaration de `com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity` (`enabled="false"`) dans `AndroidManifest.xml`.
+
+Pour changer de version, modifier à la main `versionCode` / `versionName` dans `app/build.gradle`.
 Avant chaque nouvel envoi au Play Store, augmentez `appVersionCode` (et `appVersionName`) dans `twa-manifest.json`.
 
 ## Fonctionnalités

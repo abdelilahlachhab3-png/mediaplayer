@@ -23,6 +23,8 @@
     package="io.github.abdelilahlachhab3.mediaplayer">
 
     
+        <uses-permission android:name="android.permission.INTERNET"/>
+    
 
     
 
@@ -159,6 +161,15 @@
         </activity>
 
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
+
+        <!-- Requis par androidbrowserhelper 2.8 : LauncherActivity l'active/désactive au démarrage. -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                android:value="@string/launchUrl" />
+        </activity>
 
         <activity android:name="com.google.androidbrowserhelper.trusted.WebViewFallbackActivity"
             android:configChanges="orientation|screenSize" />

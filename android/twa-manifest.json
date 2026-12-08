@@ -20,14 +20,14 @@
                        "path":  "./upload.keystore",
                        "alias":  "upload"
                    },
-    "appVersionName":  "2.0",
-    "appVersionCode":  1,
+    "appVersionName":  "2.0.1",
+    "appVersionCode":  2,
     "shortcuts":  [
 
                   ],
     "generatorApp":  "bubblewrap-cli",
     "webManifestUrl":  "https://abdelilahlachhab3-png.github.io/mediaplayer/manifest.webmanifest",
-    "fallbackType":  "customtabs",
+    "fallbackType":  "webview",
     "features":  {
 
                  },
@@ -71,5 +71,5 @@
     "displayOverride":  [
 
                         ],
-    "appVersion":  "2.0"
+    "appVersion":  "2.0.1"
 }
