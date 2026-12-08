@@ -274,7 +274,10 @@ $('#list').addEventListener('scroll', hideMenu, { passive: true });
 
 function showItemMenu(anchor, it) {
   const pl = currentPlaylist();
-  const entries = [{ label: 'Ajouter à une playlist', icon: 'playlistAdd', action: () => openPlaylistPicker(it) }];
+  const entries = [
+    { label: 'Renommer', icon: 'edit', action: () => openRename(it) },
+    { label: 'Ajouter à une playlist', icon: 'playlistAdd', action: () => openPlaylistPicker(it) },
+  ];
   if (pl) {
     const idx = pl.items.indexOf(it.id);
     entries.push(
@@ -308,7 +311,9 @@ function currentPlaylist() {
 }
 function plStats(pl) {
   const its = pl.items.map(findItem).filter(Boolean);
-  const dur = its.reduce((s, i) => s + (i.duration || 0), 0);
+  // Durée totale affichée seulement si elle est connue pour tous les médias
+  const known = its.length && its.every((i) => i.duration);
+  const dur = known ? its.reduce((s, i) => s + i.duration, 0) : 0;
   return `${its.length} média${its.length > 1 ? 's' : ''}${dur ? ' · ' + fmtTime(dur) : ''}`;
 }
 function renderListHead(pl) {
@@ -397,6 +402,37 @@ function showPlaylistMenu(anchor, pl) {
     } },
   ]);
 }
+
+/* --- Renommer un média --- */
+const renameDialog = $('#rename-dialog');
+let renameItem = null;
+function openRename(it) {
+  renameItem = it;
+  $('#rename-name').value = it.name;
+  $('#rename-artist').value = it.artist || '';
+  renameDialog.returnValue = '';
+  renameDialog.showModal();
+  $('#rename-name').select();
+}
+renameDialog.addEventListener('close', async () => {
+  const it = renameItem;
+  renameItem = null;
+  if (renameDialog.returnValue !== 'ok' || !it) return;
+  const name = $('#rename-name').value.trim();
+  const artist = $('#rename-artist').value.trim();
+  if (!name || (name === it.name && artist === (it.artist || ''))) return;
+  it.name = name;
+  if (artist) it.artist = artist; else delete it.artist;
+  try { await DB.put(it); } catch { return toast("Impossible d'enregistrer le nouveau nom.", 'error'); }
+  if (it.id === state.currentId) {
+    $('#np-title').textContent = it.name;
+    $('#np-sub').textContent = (it.artist || (it.kind === 'audio' ? 'Audio' : 'Vidéo')) + (it.blob ? ' · hors-ligne' : ' · streaming');
+    document.title = it.name + ' — MediaPlayer';
+    updateMediaSession(it);
+  }
+  renderList();
+  toast(`Renommé en « ${it.name} »`);
+});
 
 /* --- Fenêtre « Ajouter à une playlist » --- */
 const plDialog = $('#pl-dialog');
@@ -1167,6 +1203,9 @@ async function mqImport(download) {
       };
       await DB.put(item);
       state.items.push(item);
+    } else if (!item.artist) {
+      item.artist = m.reciter;
+      await DB.put(item);
     }
     if (!pl.items.includes(item.id)) pl.items.push(item.id);
     if (download && !item.blob) toFetch.push(item);
