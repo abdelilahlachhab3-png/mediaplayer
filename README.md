@@ -43,8 +43,9 @@ L'adresse est `https://<votre-compte>.github.io/mediaplayer/` (comptez 1 à 2 mi
 ```bash
 git add -A && git commit -m "Mise à jour" && git push && npm run deploy
 ```
-Sur le téléphone, l'application installée se met à jour toute seule à l'ouverture suivante.
-Pensez à changer `CACHE = 'mediaplayer-vN'` dans `public/sw.js` à chaque mise à jour.
+L'application ouverte détecte la nouvelle version (à l'ouverture, au retour sur l'application et toutes les 30 min)
+et affiche un bandeau **« Mettre à jour »** ; Paramètres ⚙ → « Rechercher une mise à jour » vérifie à la demande.
+Pensez à changer `CACHE = 'mediaplayer-vN'` dans `public/sw.js`, et `APP_VERSION` dans `public/app.js`, à chaque mise à jour.
 
 **Installer sur Android** : ouvrir l'adresse dans Chrome → menu ⋮ → **Installer l'application**.
 
@@ -66,6 +67,10 @@ le téléchargement direct fonctionnent, les autres demandent la version locale 
 | 🔍 **Bibliothèque** | Recherche et filtres Tout / Audio / Vidéo / Hors-ligne / Playlists |
 | ✏️ **Renommer** | Menu ⋮ d'un média → « Renommer » : titre et artiste / récitateur |
 | 📜 **Playlists** | Créer, renommer, réordonner ; menu ⋮ d'un média → « Ajouter à une playlist » |
+| ❤️ **Favoris** | Cœur à côté du titre en cours (touche `H`) ou menu ⋮ ; playlist « Favoris » en tête de l'onglet Playlists |
+| ⚙️ **Paramètres** | Thème sombre / clair / automatique, reprise et enchaînement activables, raccourcis, version |
+| 🗂️ **Sauvegarde** | Paramètres → exporter / importer playlists, favoris, noms, positions et réglages (fichier JSON) ; les médias venant d'Internet se retéléchargent |
+| 🔄 **Mises à jour** | Bandeau « Nouvelle version — Mettre à jour » quand une version est publiée |
 | ⏯️ **Reprise** | Les médias de 5 min ou plus reprennent là où ils s'étaient arrêtés |
 | 🔁 **Répéter un passage (A-B)** | 1er clic sur A-B = début, 2e clic = fin ; ensuite menu : 3, 5, 7, 10 fois ou sans fin (mémorisation) |
 | ⏪ **±10 s** | Boutons reculer / avancer de 10 secondes (touches `J` / `L` sur PC) |
@@ -75,7 +80,7 @@ le téléchargement direct fonctionnent, les autres demandent la version locale 
 | ↗️ **Partage Android** | Après installation, « Partager un lien → MediaPlayer » ouvre directement le lien |
 
 ### Raccourcis clavier (PC)
-`Espace` lecture/pause · `←` `→` reculer/avancer de 5 s · `↑` `↓` volume · `N` suivant · `P` précédent · `M` muet · `F` plein écran · `S` aléatoire · `R` répéter
+`Espace` lecture/pause · `←` `→` reculer/avancer de 5 s · `J` `L` reculer/avancer de 10 s · `↑` `↓` volume · `N` suivant · `P` précédent · `M` muet · `F` plein écran · `S` aléatoire · `R` répéter · `A` passage A-B · `H` favori · `?` paramètres et liste des raccourcis
 
 ## Comment fonctionne le téléchargement
 1. L'application essaie d'abord de télécharger le fichier directement depuis le navigateur.

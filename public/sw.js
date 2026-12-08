@@ -1,13 +1,20 @@
 // Service worker : met l'application en cache pour qu'elle s'ouvre hors-ligne.
 // Les médias eux-mêmes sont stockés dans IndexedDB par app.js.
-const CACHE = 'mediaplayer-v9';
+// Mise à jour : la nouvelle version s'installe en arrière-plan puis attend ;
+// l'application affiche un bandeau et envoie « skipWaiting » quand l'utilisateur accepte.
+const CACHE = 'mediaplayer-v10';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: 'reload' : contourne le cache HTTP pour précharger les fichiers vraiment à jour
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))));
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data === 'skipWaiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {

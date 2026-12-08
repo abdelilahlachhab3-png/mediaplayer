@@ -13,6 +13,14 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Thème appliqué avant l'affichage (évite un flash de la mauvaise couleur au démarrage)
+    try {
+      var t = (JSON.parse(localStorage.getItem('settings') || '{}').theme) || 'dark';
+      if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+    } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+  </script>
 </head>
 <body>
   <header class="topbar">
@@ -29,6 +37,7 @@
       <button id="btn-quran" class="btn" data-icon="quran" title="Importer depuis mp3quran.net"><span class="lbl">Coran</span></button>
       <button id="btn-url" class="btn" data-icon="link"><span class="lbl">Ajouter un lien</span></button>
       <button id="btn-open" class="btn primary" data-icon="add"><span class="lbl">Ouvrir des fichiers</span></button>
+      <button id="btn-settings" class="btn icon-only" data-icon="settings" title="Paramètres" aria-label="Paramètres"></button>
       <input id="file-input" type="file" accept="audio/*,video/*,.mkv,.flac,.opus,.m4a" multiple hidden>
     </div>
   </header>
@@ -73,8 +82,11 @@
     </div>
     <div class="ctrl-row">
       <div class="now">
-        <div class="now-title" id="np-title">Aucun média</div>
-        <div class="now-sub" id="np-sub">—</div>
+        <div class="now-text">
+          <div class="now-title" id="np-title">Aucun média</div>
+          <div class="now-sub" id="np-sub">—</div>
+        </div>
+        <button class="icon-btn fav-btn" id="btn-fav" data-icon="heartOutline" title="Ajouter aux favoris" hidden></button>
       </div>
       <div class="transport">
         <button class="icon-btn" id="btn-shuffle" data-icon="shuffle" title="Aléatoire (S)"></button>
@@ -121,6 +133,66 @@
         <button value="cancel" class="btn ghost" formnovalidate>Annuler</button>
         <button value="stream" class="btn" data-icon="play">Lire en streaming</button>
         <button value="download" class="btn primary" data-icon="download">Télécharger</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="update-banner" id="update-banner" role="status" hidden>
+    <span>Une nouvelle version de MediaPlayer est prête.</span>
+    <button type="button" class="btn primary" id="update-now">Mettre à jour</button>
+    <button type="button" class="link-btn" id="update-later">Plus tard</button>
+  </div>
+
+  <dialog id="settings-dialog">
+    <form method="dialog" class="dialog-body settings">
+      <h2>Paramètres</h2>
+
+      <section>
+        <h3>Apparence</h3>
+        <div class="seg" id="set-theme" role="radiogroup" aria-label="Thème">
+          <button type="button" role="radio" data-v="dark">Sombre</button>
+          <button type="button" role="radio" data-v="light">Clair</button>
+          <button type="button" role="radio" data-v="auto">Automatique</button>
+        </div>
+      </section>
+
+      <section>
+        <h3>Lecture</h3>
+        <label class="switch"><input type="checkbox" id="set-resume">
+          <span>Reprendre là où je m'étais arrêté<small>Pour les médias de 5 minutes ou plus</small></span></label>
+        <label class="switch"><input type="checkbox" id="set-autonext">
+          <span>Enchaîner automatiquement le média suivant<small>Sinon, la lecture s'arrête à la fin de chaque média</small></span></label>
+      </section>
+
+      <section>
+        <h3>Sauvegarde</h3>
+        <p class="hint">Exporte vos playlists, favoris, noms et positions de lecture dans un fichier,
+          pour les retrouver sur un autre appareil. Les fichiers audio ne sont pas inclus :
+          les médias venant d'Internet (comme le Coran) se retéléchargent automatiquement.</p>
+        <div class="row-btns">
+          <button type="button" class="btn" id="set-export" data-icon="save">Exporter une sauvegarde</button>
+          <button type="button" class="btn" id="set-import" data-icon="upload">Importer</button>
+          <input type="file" id="import-input" accept=".json,application/json" hidden>
+        </div>
+      </section>
+
+      <section id="set-keys-section">
+        <h3>Raccourcis clavier</h3>
+        <dl class="keys" id="set-keys"></dl>
+      </section>
+
+      <section>
+        <h3>À propos</h3>
+        <p class="about">MediaPlayer <b id="app-version"></b> · Lecteur audio et vidéo pour PC et téléphone.<br>
+          Vos médias et réglages restent sur cet appareil.</p>
+        <div class="row-btns">
+          <button type="button" class="btn" id="set-update" data-icon="refresh">Rechercher une mise à jour</button>
+          <span class="hint" id="update-status" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <div class="dialog-actions">
+        <button value="ok" class="btn primary">Fermer</button>
       </div>
     </form>
   </dialog>
