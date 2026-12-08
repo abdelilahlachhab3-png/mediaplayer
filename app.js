@@ -11,6 +11,7 @@ const ICONS = {
   volume: 'M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z',
   mute: 'M16.5 12A4.5 4.5 0 0 0 14 8v2.18l2.45 2.45c.03-.2.05-.41.05-.63zM19 12c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z',
   fullscreen: 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z',
+  fullscreenExit: 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z',
   pip: 'M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z',
   download: 'M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z',
   save: 'M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67 2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2z',
@@ -31,6 +32,7 @@ const ICONS = {
   up: 'M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z',
   down: 'M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z',
   minus: 'M19 13H5v-2h14v2z',
+  cloud: 'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z',
   quran: 'M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z',
   replay: 'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z',
 };
@@ -141,6 +143,9 @@ let lastPosSave = 0;
 
 /* Minuteur de veille */
 const sleep = { end: 0, endOfTrack: false, tick: null, fading: false };
+
+/* Répétition d'un passage A-B : count = nombre de lectures voulues (0 = sans fin), played = lecture en cours */
+const ab = { a: null, b: null, count: 0, played: 1, prev: 0, timer: null };
 
 function visibleItems() {
   const q = state.search;
@@ -290,6 +295,7 @@ function showItemMenu(anchor, it) {
   if (it.blob) {
     entries.push({ label: "Enregistrer sur l'appareil", icon: 'save', action: () => saveToDevice(it) });
     if (navigator.canShare) entries.push({ label: 'Partager', icon: 'share', action: () => shareItem(it) });
+    if (it.url) entries.push({ label: `Libérer l'espace (${fmtSize(it.blob.size)}) — garder en ligne`, icon: 'cloud', action: () => freeItems([it], it.name) });
   } else {
     entries.push({ label: 'Télécharger (hors-ligne)', icon: 'download', action: () => downloadMedia(it.url, it.name, it.id) });
   }
@@ -399,6 +405,10 @@ function showPlaylistMenu(anchor, pl) {
     { label: 'Lire', icon: 'play', action: () => playPlaylist(pl) },
     { label: 'Lire en aléatoire', icon: 'shuffle', action: () => playPlaylist(pl, true) },
     { label: missing ? `Télécharger toute la playlist (${missing})` : 'Tout est téléchargé ✔', icon: 'download', disabled: !missing, action: () => downloadPlaylist(pl) },
+    ...(() => {
+      const freeable = pl.items.map(findItem).filter((i) => i?.blob && i.url);
+      return freeable.length ? [{ label: `Libérer l'espace (${fmtSize(sizeOf(freeable))})`, icon: 'cloud', action: () => freeItems(freeable, pl.name) }] : [];
+    })(),
     { label: 'Renommer', icon: 'edit', action: () => {
       const n = prompt('Nouveau nom :', pl.name)?.trim();
       if (n) { pl.name = n; savePlaylists(); renderList(); }
@@ -491,6 +501,7 @@ function load(id, autoplay) {
   const it = findItem(id);
   if (!it) return;
   if (state.currentId && state.currentId !== id) savePos(true);
+  if (state.currentId !== id) clearAb(true);
   state.currentId = id;
   pendingResume = positions[id] ? { id, t: positions[id] } : null;
   localStorage.setItem('last', id);
@@ -545,6 +556,7 @@ player.addEventListener('pause', () => {
   if (savePos(true)) renderList();
 });
 player.addEventListener('ended', () => {
+  if (abActive() && abLoop()) return; // B est à la toute fin du média
   if (positions[state.currentId]) { delete positions[state.currentId]; persistPositions(); }
   if (sleep.endOfTrack) {
     setSleep(0, true);
@@ -622,7 +634,7 @@ player.addEventListener('timeupdate', () => {
     setFill(seek, r);
   }
 });
-player.addEventListener('durationchange', () => { $('#t-dur').textContent = fmtTime(player.duration); });
+player.addEventListener('durationchange', () => { $('#t-dur').textContent = fmtTime(player.duration); syncAb(); });
 seek.addEventListener('input', () => {
   seeking = true;
   setFill(seek, seek.value / 1000);
@@ -652,8 +664,13 @@ $('#speed').addEventListener('change', (e) => { player.playbackRate = Number(e.t
 
 /* --- Boutons --- */
 $('#btn-play').addEventListener('click', togglePlay);
-$('#stage-play').addEventListener('click', togglePlay);
-$('#stage-play').addEventListener('dblclick', toggleFullscreen);
+// En plein écran, si la barre était cachée, le premier toucher la fait seulement réapparaître
+$('#stage-play').addEventListener('click', () => { if (fsWasIdle) { fsWasIdle = false; return; } togglePlay(); });
+// Double-clic (souris) = plein écran ; ignoré au doigt, où deux touchers rapprochés
+// (afficher la barre puis mettre en pause) feraient sortir du plein écran par surprise.
+let lastPointerType = 'mouse';
+$('#stage-play').addEventListener('pointerdown', (e) => { lastPointerType = e.pointerType; });
+$('#stage-play').addEventListener('dblclick', () => { if (lastPointerType !== 'touch') toggleFullscreen(); });
 $('#btn-next').addEventListener('click', () => step(1));
 $('#btn-prev').addEventListener('click', prev);
 $('#btn-shuffle').addEventListener('click', () => {
@@ -680,12 +697,141 @@ function toggleFullscreen() {
   else if (player.webkitEnterFullscreen) player.webkitEnterFullscreen(); // iPhone
 }
 $('#btn-full').addEventListener('click', toggleFullscreen);
+
+/* --- Plein écran avec les commandes ---
+   Seul l'élément en plein écran est affiché : on y déplace la barre de commandes,
+   le menu et les notifications, puis on les remet en place à la sortie. */
+const controlsEl = $('#controls');
+const controlsNext = controlsEl.nextElementSibling; // pour la remettre exactement à sa place
+let fsTimer = null;
+let fsWasIdle = false;
+let overControls = false; // souris (pas le doigt : sur écran tactile le « survol » reste collé) sur la barre
+controlsEl.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') overControls = true; });
+controlsEl.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { overControls = false; fsWake(); } });
+document.addEventListener('fullscreenchange', () => {
+  const fs = document.fullscreenElement === stage;
+  hideMenu();
+  if (fs) stage.append(controlsEl, $('#menu'), $('#toasts'));
+  else {
+    document.body.insertBefore(controlsEl, controlsNext);
+    document.body.append($('#menu'), $('#toasts'));
+  }
+  stage.classList.toggle('fs', fs);
+  overControls = false;
+  syncControlsH(); // la barre n'a pas la même hauteur en plein écran : on remesure à la sortie
+  setIcon($('#btn-full'), fs ? 'fullscreenExit' : 'fullscreen');
+  $('#btn-full').title = fs ? 'Quitter le plein écran (F)' : 'Plein écran (F)';
+  fsWake();
+});
+// Vidéo en lecture : la barre se cache après 3 s sans mouvement, et revient au moindre geste
+function fsWake() {
+  stage.classList.remove('idle');
+  clearTimeout(fsTimer);
+  if (!stage.classList.contains('fs') || stage.classList.contains('is-audio')) return;
+  fsTimer = setTimeout(() => {
+    if (!player.paused && menuEl.hidden && !overControls) stage.classList.add('idle');
+  }, 3000);
+}
+stage.addEventListener('pointermove', fsWake);
+stage.addEventListener('pointerdown', () => { fsWasIdle = stage.classList.contains('idle'); fsWake(); }, true);
+stage.addEventListener('keydown', fsWake);
+player.addEventListener('play', fsWake);
+player.addEventListener('pause', fsWake);
 $('#btn-pip').addEventListener('click', async () => {
   try {
     if (document.pictureInPictureElement) await document.exitPictureInPicture();
     else await player.requestPictureInPicture();
   } catch { toast("Image dans l'image indisponible.", 'error'); }
 });
+
+/* --- Reculer / avancer de 10 s --- */
+function skip(sec) {
+  if (!state.currentId || !isFinite(player.duration)) return;
+  player.currentTime = Math.min(Math.max(0, player.currentTime + sec), Math.max(0, player.duration - 0.1));
+}
+$('#btn-back10').addEventListener('click', () => skip(-10));
+$('#btn-fwd10').addEventListener('click', () => skip(10));
+
+/* --- Répéter un passage A-B (mémorisation) --- */
+// 1er clic : début A · 2e clic : fin B (la boucle démarre) · ensuite : menu (nombre de fois, désactiver)
+const abActive = () => ab.a !== null && ab.b !== null;
+$('#btn-ab').addEventListener('click', (e) => {
+  if (!state.currentId || !isFinite(player.duration)) return toast("Lancez d'abord un média.");
+  const t = player.currentTime;
+  if (ab.a === null) {
+    ab.a = t;
+    toast(`Début du passage (A) : ${fmtTime(t)}. Cliquez à nouveau sur A-B à la fin du passage.`);
+  } else if (ab.b === null) {
+    if (t <= ab.a + 1) return toast('La fin (B) doit être après le début (A). Avancez la lecture puis recliquez.', 'error');
+    ab.b = t;
+    ab.count = 0;
+    ab.played = 1;
+    player.currentTime = ab.a;
+    ab.prev = ab.a;
+    clearInterval(ab.timer);
+    ab.timer = setInterval(abCheck, 50); // vérification fine pour reboucler pile sur B
+    toast(`Répétition de ${fmtTime(ab.a)} à ${fmtTime(ab.b)} — cliquez sur A-B pour choisir le nombre de fois`);
+  } else {
+    const label = (n) => (n ? `${n} fois` : 'Sans fin');
+    showMenu(e.currentTarget, [
+      { title: `Passage ${fmtTime(ab.a)} → ${fmtTime(ab.b)}${ab.count ? ` · lecture ${ab.played}/${ab.count}` : ''}` },
+      ...[3, 5, 7, 10, 0].map((n) => ({ label: label(n), checked: ab.count === n, action: () => { ab.count = n; ab.played = 1; syncAb(); toast(`Le passage sera répété : ${label(n).toLowerCase()}`); } })),
+      '-',
+      { label: 'Recommencer le passage', icon: 'replay', action: () => { ab.played = 1; player.currentTime = ab.a; syncAb(); } },
+      { label: 'Désactiver la répétition', icon: 'close', action: () => clearAb() },
+    ]);
+  }
+  syncAb();
+});
+function abCheck() {
+  if (!abActive()) return;
+  const t = player.currentTime;
+  // Un saut manuel (barre de progression, ±10 s) ne doit pas déclencher la boucle :
+  // on ne reboucle que si la lecture vient de franchir B (moins d'1 s après B).
+  if (player.seeking) { ab.prev = t; return; }
+  if (ab.prev < ab.b && t >= ab.b && t < ab.b + 1) abLoop();
+  else ab.prev = t;
+}
+player.addEventListener('seeking', () => { ab.prev = player.currentTime; });
+// Appelé quand B est atteint ; renvoie true si la lecture repart de A
+function abLoop() {
+  if (!ab.count || ab.played < ab.count) {
+    ab.played++;
+    player.currentTime = ab.a;
+    ab.prev = ab.a;
+    if (player.paused) player.play().catch(() => {});
+    syncAb();
+    return true;
+  }
+  clearAb(true);
+  toast('Répétition du passage terminée ✔');
+  return false;
+}
+function clearAb(silent = false) {
+  const was = ab.a !== null;
+  clearInterval(ab.timer);
+  Object.assign(ab, { a: null, b: null, count: 0, played: 1, timer: null });
+  syncAb();
+  if (was && !silent) toast('Répétition désactivée');
+}
+function syncAb() {
+  const btn = $('#btn-ab');
+  const badge = $('#ab-badge');
+  const range = $('#ab-range');
+  btn.classList.toggle('on', abActive());
+  btn.classList.toggle('half', ab.a !== null && ab.b === null);
+  badge.hidden = !abActive();
+  badge.textContent = ab.count ? `${Math.min(ab.played, ab.count)}/${ab.count}` : '∞';
+  btn.title = abActive() ? `Passage ${fmtTime(ab.a)} → ${fmtTime(ab.b)} (cliquer pour les options)`
+    : ab.a !== null ? 'Cliquer pour marquer la fin du passage (B)' : 'Répéter un passage A-B (A)';
+  const d = player.duration;
+  range.hidden = ab.a === null || !isFinite(d) || !d;
+  if (range.hidden) return;
+  const pos = (t) => `calc(7px + (100% - 14px) * ${(t / d).toFixed(5)})`;
+  range.classList.toggle('only-a', ab.b === null);
+  range.style.left = pos(ab.a);
+  range.style.width = ab.b === null ? '0px' : `calc((100% - 14px) * ${((ab.b - ab.a) / d).toFixed(5)})`;
+}
 
 /* --- Minuteur de veille --- */
 const SLEEP_MINUTES = [5, 10, 15, 30, 45, 60, 90];
@@ -767,6 +913,7 @@ document.addEventListener('keydown', (e) => {
     arrowdown: () => { player.volume = Math.max(0, player.volume - 0.05); vol.value = player.volume; },
     n: () => step(1), p: prev, m: () => { player.muted = !player.muted; },
     f: toggleFullscreen, s: () => $('#btn-shuffle').click(), r: () => $('#btn-repeat').click(),
+    a: () => $('#btn-ab').click(), j: () => skip(-10), l: () => skip(10),
   };
   if (actions[k]) { e.preventDefault(); actions[k](); }
 });
@@ -1413,6 +1560,64 @@ async function updateStorage() {
   $('#storage').textContent = `${n} média${n > 1 ? 's' : ''} hors-ligne · ${fmtSize(usage) || '0 o'} utilisés sur ${fmtSize(quota)}`;
 }
 
+/* --- Gestion du stockage : place prise par playlist, libérer l'espace --- */
+const storageDialog = $('#storage-dialog');
+const sizeOf = (its) => its.reduce((s, i) => s + (i.blob?.size || 0), 0);
+let stGroups = [];
+$('#btn-storage').addEventListener('click', () => { renderStorage(); storageDialog.showModal(); });
+
+async function renderStorage() {
+  const offline = state.items.filter((i) => i.blob);
+  const est = navigator.storage?.estimate ? await navigator.storage.estimate().catch(() => ({})) : {};
+  const usage = est.usage || sizeOf(offline);
+  const quota = est.quota || 0;
+  $('#st-summary').innerHTML = `<b>${fmtSize(usage) || '0 o'}</b> utilisés${quota ? ` sur ${fmtSize(quota)} disponibles` : ''}
+    · ${offline.length} média${offline.length > 1 ? 's' : ''} hors-ligne
+    ${quota ? `<div class="st-bar"><i style="width:${Math.min(100, (usage / quota) * 100).toFixed(1)}%"></i></div>` : ''}`;
+
+  // Un groupe par playlist, plus les médias hors-ligne qui ne sont dans aucune playlist
+  const inPl = new Set(state.playlists.flatMap((p) => p.items));
+  stGroups = state.playlists.map((p) => ({ name: p.name, items: p.items.map(findItem).filter(Boolean) }));
+  const loose = state.items.filter((i) => !inPl.has(i.id));
+  if (loose.some((i) => i.blob)) stGroups.push({ name: 'Médias hors playlist', items: loose, other: true });
+  stGroups.forEach((g) => { g.size = sizeOf(g.items); });
+  stGroups.sort((a, b) => b.size - a.size);
+
+  $('#st-list').innerHTML = stGroups.length ? stGroups.map((g, i) => {
+    const off = g.items.filter((x) => x.blob);
+    const freeable = off.filter((x) => x.url);
+    const local = off.length - freeable.length;
+    return `<li><div class="st-name"><b dir="auto">${esc(g.name)}</b>
+        <small>${off.length}/${g.items.length} hors-ligne${local ? ` · ${local} fichier(s) de l'appareil conservé(s)` : ''}</small></div>
+      <span class="st-size">${fmtSize(g.size) || '0 o'}</span>
+      <button type="button" class="btn" data-g="${i}" ${freeable.length ? '' : 'disabled'}>${svg('cloud')}Libérer</button></li>`;
+  }).join('') : '<li><div class="st-name"><small>Aucun média téléchargé.</small></div></li>';
+}
+$('#st-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-g]');
+  if (b) freeItems(stGroups[Number(b.dataset.g)].items, stGroups[Number(b.dataset.g)].name);
+});
+
+// Supprime les fichiers téléchargés ; les médias restent (écoute en ligne, retéléchargeables).
+// Les fichiers ouverts depuis l'appareil (sans lien) ne sont jamais touchés : ils seraient perdus.
+async function freeItems(items, label) {
+  const todo = items.filter((i) => i.blob && i.url);
+  if (!todo.length) return;
+  const size = sizeOf(todo);
+  const n = todo.length;
+  if (!confirm(`Libérer ${fmtSize(size)} — « ${label} » ?\n\n${n} média${n > 1 ? 's' : ''} resteront dans la bibliothèque et s'écouteront en ligne. Vous pourrez les retélécharger quand vous voulez.`)) return;
+  for (const it of todo) {
+    delete it.blob;
+    it.size = 0;
+    try { await DB.put(it); } catch { /* ignoré : réessayé à la prochaine modification */ }
+    if (it.id === state.currentId) $('#np-sub').textContent = (it.artist || (it.kind === 'audio' ? 'Audio' : 'Vidéo')) + ' · streaming';
+  }
+  renderList();
+  await updateStorage();
+  if (storageDialog.open) renderStorage();
+  toast(`✔ ${fmtSize(size)} libérés`);
+}
+
 /* ================= Installation (PWA) ================= */
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -1431,14 +1636,15 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
-/* Hauteur réelle de la barre du bas → les panneaux remplissent exactement l'espace au-dessus */
-{
-  const controls = $('#controls');
-  const setH = () => document.documentElement.style.setProperty('--controls-h', controls.offsetHeight + 'px');
-  setH();
-  if ('ResizeObserver' in window) new ResizeObserver(setH).observe(controls);
-  else window.addEventListener('resize', setH);
+/* Hauteur réelle de la barre du bas → les panneaux remplissent exactement l'espace au-dessus.
+   Ignorée en plein écran, où la barre est superposée à la scène avec une autre hauteur. */
+function syncControlsH() {
+  if (stage.classList.contains('fs')) return;
+  document.documentElement.style.setProperty('--controls-h', controlsEl.offsetHeight + 'px');
 }
+syncControlsH();
+if ('ResizeObserver' in window) new ResizeObserver(syncControlsH).observe(controlsEl);
+else window.addEventListener('resize', syncControlsH);
 
 /* ================= Démarrage ================= */
 (async function init() {

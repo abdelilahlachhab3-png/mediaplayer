@@ -58,14 +58,17 @@
       </div>
       <div class="list-head" id="list-head" hidden></div>
       <ul id="list" class="list"></ul>
-      <div class="storage" id="storage"></div>
+      <div class="storage"><span id="storage"></span><button type="button" class="link-btn" id="btn-storage">Gérer</button></div>
     </aside>
   </main>
 
   <footer class="controls" id="controls">
     <div class="seek-row">
       <span id="t-cur" class="time">0:00</span>
-      <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position">
+      <div class="seek-wrap">
+        <div class="ab-range" id="ab-range" hidden></div>
+        <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position">
+      </div>
       <span id="t-dur" class="time">0:00</span>
     </div>
     <div class="ctrl-row">
@@ -76,7 +79,9 @@
       <div class="transport">
         <button class="icon-btn" id="btn-shuffle" data-icon="shuffle" title="Aléatoire (S)"></button>
         <button class="icon-btn" id="btn-prev" data-icon="prev" title="Précédent (P)"></button>
+        <button class="icon-btn skip" id="btn-back10" data-icon="replay" title="Reculer de 10 secondes"><i>10</i></button>
         <button class="icon-btn big" id="btn-play" data-icon="play" title="Lecture / pause (Espace)"></button>
+        <button class="icon-btn skip fwd" id="btn-fwd10" data-icon="replay" title="Avancer de 10 secondes"><i>10</i></button>
         <button class="icon-btn" id="btn-next" data-icon="next" title="Suivant (N)"></button>
         <button class="icon-btn" id="btn-repeat" data-icon="repeat" title="Répéter (R)"><b class="badge" id="repeat-one" hidden>1</b></button>
       </div>
@@ -88,6 +93,7 @@
           <option value="1" selected>1×</option><option value="1.25">1.25×</option>
           <option value="1.5">1.5×</option><option value="2">2×</option>
         </select>
+        <button class="icon-btn ab-btn" id="btn-ab" title="Répéter un passage A-B (A)"><span class="ab-label">A-B</span><b class="badge" id="ab-badge" hidden></b></button>
         <button class="icon-btn" id="btn-sleep" data-icon="timer" title="Minuteur de veille"><b class="badge" id="sleep-badge" hidden></b></button>
         <button class="icon-btn" id="btn-pip" data-icon="pip" title="Image dans l'image"></button>
         <button class="icon-btn" id="btn-full" data-icon="fullscreen" title="Plein écran (F)"></button>
@@ -115,6 +121,19 @@
         <button value="cancel" class="btn ghost" formnovalidate>Annuler</button>
         <button value="stream" class="btn" data-icon="play">Lire en streaming</button>
         <button value="download" class="btn primary" data-icon="download">Télécharger</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="storage-dialog">
+    <form method="dialog" class="dialog-body">
+      <h2>Stockage</h2>
+      <div id="st-summary" class="st-summary"></div>
+      <p class="hint">« Libérer » supprime les fichiers téléchargés mais garde les médias dans la bibliothèque :
+        ils restent écoutables en ligne et peuvent être retéléchargés. Les fichiers ouverts depuis l'appareil ne sont jamais libérés.</p>
+      <ul id="st-list" class="st-list"></ul>
+      <div class="dialog-actions">
+        <button value="ok" class="btn primary">Fermer</button>
       </div>
     </form>
   </dialog>
