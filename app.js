@@ -385,10 +385,20 @@ function movePlItem(pl, idx, dir) {
   savePlaylists();
   renderList();
 }
+// Télécharge tous les médias de la playlist qui ne sont pas encore hors-ligne
+function downloadPlaylist(pl) {
+  const busy = new Set([...downloads.values()].map((d) => d.url));
+  const todo = pl.items.map(findItem).filter((i) => i && !i.blob && i.url && !busy.has(i.url));
+  if (!todo.length) return toast(busy.size ? 'Les médias restants sont déjà en cours de téléchargement.' : 'Tout est déjà téléchargé ✔');
+  toast(`Téléchargement de ${todo.length} média${todo.length > 1 ? 's' : ''}…`);
+  todo.forEach((i) => downloadMedia(i.url, i.name, i.id, { artist: i.artist || '', quiet: true }));
+}
 function showPlaylistMenu(anchor, pl) {
+  const missing = pl.items.map(findItem).filter((i) => i && !i.blob && i.url).length;
   showMenu(anchor, [
     { label: 'Lire', icon: 'play', action: () => playPlaylist(pl) },
     { label: 'Lire en aléatoire', icon: 'shuffle', action: () => playPlaylist(pl, true) },
+    { label: missing ? `Télécharger toute la playlist (${missing})` : 'Tout est téléchargé ✔', icon: 'download', disabled: !missing, action: () => downloadPlaylist(pl) },
     { label: 'Renommer', icon: 'edit', action: () => {
       const n = prompt('Nouveau nom :', pl.name)?.trim();
       if (n) { pl.name = n; savePlaylists(); renderList(); }
@@ -863,6 +873,40 @@ async function addStream(url, name) {
 // File d'attente : DL_MAX téléchargements simultanés, les autres attendent
 const downloads = new Map();
 const DL_MAX = 2;
+const RETRY_DELAYS = [2, 5, 10, 20, 30]; // secondes entre les nouvelles tentatives après une coupure
+// Bilan des téléchargements groupés, annoncé quand tout est fini :
+// fail = échec passager (reprendra plus tard), lost = définitif (lien introuvable…)
+const batch = { ok: 0, fail: 0, lost: 0 };
+
+/* Liste des téléchargements à terminer, conservée sur l'appareil :
+   ils reprennent tout seuls à la réouverture de l'application ou au retour de la connexion. */
+function loadDlQueue() {
+  try { return JSON.parse(localStorage.getItem('dlQueue')) || []; } catch { return []; }
+}
+function setDlQueue(q) {
+  if (q.length) localStorage.setItem('dlQueue', JSON.stringify(q));
+  else localStorage.removeItem('dlQueue');
+}
+function queueAdd(dl) {
+  const q = loadDlQueue().filter((x) => x.url !== dl.url);
+  q.push({ url: dl.url, name: dl.name, existingId: dl.existingId || null, artist: dl.extra.artist || '' });
+  setDlQueue(q);
+}
+function queueRemove(url) { setDlQueue(loadDlQueue().filter((x) => x.url !== url)); }
+
+function resumeDownloads(announce) {
+  const busy = new Set([...downloads.values()].map((d) => d.url));
+  const todo = loadDlQueue().filter((q) => {
+    const it = q.existingId && findItem(q.existingId);
+    if (it?.blob) { queueRemove(q.url); return false; } // déjà terminé
+    return !busy.has(q.url);
+  });
+  if (!todo.length) return;
+  if (announce) toast(`Reprise de ${todo.length} téléchargement${todo.length > 1 ? 's' : ''} interrompu${todo.length > 1 ? 's' : ''}…`);
+  todo.forEach((q) => downloadMedia(q.url, q.name, q.existingId, { artist: q.artist, quiet: true }));
+}
+window.addEventListener('online', () => resumeDownloads(true));
+
 // extra : { artist, quiet } — quiet = pas de notification par fichier (téléchargements groupés)
 function downloadMedia(url, name, existingId, extra = {}) {
   const dup = [...downloads.values()].find((d) => d.url === url);
@@ -872,10 +916,11 @@ function downloadMedia(url, name, existingId, extra = {}) {
   }
   const dl = {
     id: uid(), url, name: name || stripExt(nameFromUrl(url)), existingId, extra,
-    loaded: 0, total: 0, ctrl: new AbortController(), via: '', started: false,
+    loaded: 0, total: 0, ctrl: new AbortController(), via: '', status: '', started: false,
   };
   dl.promise = new Promise((resolve) => { dl.resolve = resolve; });
   downloads.set(dl.id, dl);
+  queueAdd(dl);
   pumpDownloads();
   renderDownloads();
   return dl.promise;
@@ -890,37 +935,97 @@ function pumpDownloads() {
 }
 function cancelDownload(d) {
   d.ctrl.abort();
+  queueRemove(d.url);
   if (!d.started) { downloads.delete(d.id); d.resolve(null); renderDownloads(); }
+}
+
+// Erreur qui ne se corrigera pas en réessayant (lien introuvable, page web…)
+function permanentError(msg) { const e = new Error(msg); e.permanent = true; return e; }
+const isPermanentStatus = (s) => s >= 400 && s < 500 && s !== 408 && s !== 429;
+
+// Ouvre le flux, à partir de l'octet « from » si une partie est déjà reçue (en-tête Range)
+async function openMediaStream(dl, from) {
+  const opts = { signal: dl.ctrl.signal, headers: from ? { Range: `bytes=${from}-` } : {} };
+  if (!dl.useProxy) {
+    try {
+      const res = await fetch(dl.url, opts);
+      if (res.ok) return res;
+      if (!state.proxy) throw (isPermanentStatus(res.status) ? permanentError : (m) => new Error(m))('HTTP ' + res.status);
+    } catch (err) {
+      if (dl.ctrl.signal.aborted || !state.proxy || err.permanent) throw err;
+    }
+    dl.useProxy = true; // le site bloque l'accès direct : on passe par le serveur local
+    dl.via = ' (via le serveur)';
+  }
+  const res = await fetch('/proxy?url=' + encodeURIComponent(dl.url), opts);
+  if (!res.ok) {
+    const msg = 'le serveur source a répondu ' + res.status;
+    throw isPermanentStatus(res.status) ? permanentError(msg) : new Error(msg);
+  }
+  return res;
+}
+
+// Attend avant de réessayer ; si l'appareil est hors connexion, attend le retour du réseau
+function waitBeforeRetry(dl, attempt) {
+  return new Promise((resolve, reject) => {
+    const signal = dl.ctrl.signal;
+    let timer = null, tick = null;
+    const done = (fn) => () => {
+      clearTimeout(timer); clearInterval(tick);
+      window.removeEventListener('online', onOnline);
+      signal.removeEventListener('abort', onAbort);
+      fn();
+    };
+    const onOnline = done(resolve);
+    const onAbort = done(() => reject(new DOMException('Annulé', 'AbortError')));
+    signal.addEventListener('abort', onAbort);
+    if (!navigator.onLine) {
+      dl.status = 'Pas de connexion — reprise automatique dès son retour…';
+      window.addEventListener('online', onOnline);
+    } else {
+      let left = RETRY_DELAYS[attempt - 1];
+      const show = () => { dl.status = `Connexion interrompue — nouvelle tentative dans ${left} s (${attempt}/${RETRY_DELAYS.length})`; renderDownloads(); };
+      show();
+      tick = setInterval(() => { left = Math.max(0, left - 1); show(); }, 1000);
+      timer = setTimeout(done(resolve), left * 1000);
+    }
+    renderDownloads();
+  });
 }
 
 async function runDownload(dl) {
   const { url, ctrl, existingId, extra } = dl;
   try {
-    let res;
-    try {
-      res = await fetch(url, { signal: ctrl.signal });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-    } catch (err) {
-      if (ctrl.signal.aborted || !state.proxy) throw err;
-      dl.via = ' (via le serveur)';
-      res = await fetch('/proxy?url=' + encodeURIComponent(url), { signal: ctrl.signal });
-      if (!res.ok) throw new Error('le serveur source a répondu ' + res.status);
-    }
-    const mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-    if (/^text\/|json|xml/.test(mime)) throw new Error("ce lien mène à une page web, pas à un fichier audio/vidéo");
-    dl.total = Number(res.headers.get('content-length')) || 0;
-
-    const reader = res.body.getReader();
     const chunks = [];
-    let lastPaint = 0;
+    let res, mime = '', fname = '', attempt = 0, lastPaint = 0;
     for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      dl.loaded += value.length;
-      if (performance.now() - lastPaint > 150) { lastPaint = performance.now(); renderDownloads(); }
+      try {
+        res = await openMediaStream(dl, dl.loaded);
+        if (dl.loaded && res.status !== 206) { chunks.length = 0; dl.loaded = 0; } // reprise refusée : on recommence
+        if (!dl.loaded) {
+          mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+          if (/^text\/|json|xml/.test(mime)) throw permanentError("ce lien mène à une page web, pas à un fichier audio/vidéo");
+          dl.total = Number(res.headers.get('content-length')) || 0;
+          fname = filenameFromHeaders(res);
+        }
+        dl.status = '';
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          dl.loaded += value.length;
+          attempt = 0; // des données arrivent : le compteur de tentatives repart à zéro
+          if (performance.now() - lastPaint > 150) { lastPaint = performance.now(); renderDownloads(); }
+        }
+        if (dl.total && dl.loaded < dl.total) throw new Error('téléchargement incomplet');
+        break;
+      } catch (err) {
+        if (ctrl.signal.aborted || err.permanent || ++attempt > RETRY_DELAYS.length) throw err;
+        await waitBeforeRetry(dl, attempt);
+      }
     }
-    const fname = filenameFromHeaders(res) || nameFromUrl(url);
+    fname = fname || nameFromUrl(url);
     const kind = kindOf(mime, fname) || kindOf('', url) || 'video';
     const blob = new Blob(chunks, { type: mime && mime !== 'application/octet-stream' ? mime : '' });
 
@@ -932,23 +1037,43 @@ async function runDownload(dl) {
     Object.assign(item, { blob, size: blob.size, mime, kind, filename: fname });
     if (extra.artist) item.artist = extra.artist;
     await DB.put(item);
+    queueRemove(url);
     renderList();
     updateStorage();
-    if (!extra.quiet) toast(`✔ « ${item.name} » téléchargé — disponible hors-ligne`);
+    if (extra.quiet) batch.ok++;
+    else toast(`✔ « ${item.name} » téléchargé — disponible hors-ligne`);
     return item;
   } catch (err) {
     if (ctrl.signal.aborted) { if (!extra.quiet) toast('Téléchargement annulé.'); }
     else if (err.name === 'QuotaExceededError') {
       toast("Espace de stockage insuffisant sur l'appareil : téléchargements arrêtés.", 'error');
       [...downloads.values()].forEach(cancelDownload);
-    } else if (err instanceof TypeError && !state.proxy) {
-      toast(`« ${dl.name} » : le site bloque le téléchargement direct. Lancez l'application avec « npm start ».`, 'error');
-    } else toast(`Échec du téléchargement de « ${dl.name} » : ${err.message}`, 'error');
+      queueRemove(url);
+    } else {
+      // Erreur définitive : on l'oublie. Sinon il reste dans la liste et reprendra plus tard.
+      if (err.permanent) queueRemove(url);
+      if (extra.quiet) batch[err.permanent ? 'lost' : 'fail']++;
+      if (err instanceof TypeError && !state.proxy && !err.permanent) {
+        toast(`« ${dl.name} » : connexion impossible. Il reprendra à la prochaine ouverture ou au retour du réseau.`, 'error');
+      } else toast(`Échec du téléchargement de « ${dl.name} » : ${err.message}`, 'error');
+    }
     return null;
   } finally {
     downloads.delete(dl.id);
     renderDownloads();
     pumpDownloads();
+    if (!downloads.size && batch.ok + batch.fail + batch.lost) {
+      const { ok, fail, lost } = batch;
+      if (!fail && !lost) toast(`✔ Tous les téléchargements sont terminés (${ok}) — disponibles hors-ligne`);
+      else {
+        toast(`Téléchargements terminés : ${[
+          `${ok} réussi(s)`,
+          fail ? `${fail} interrompu(s), qui reprendront à la prochaine ouverture` : '',
+          lost ? `${lost} introuvable(s) sur le serveur` : '',
+        ].filter(Boolean).join(', ')}.`, 'error');
+      }
+      batch.ok = batch.fail = batch.lost = 0;
+    }
   }
 }
 
@@ -1021,7 +1146,7 @@ function renderDownloads() {
       <div class="dl-top"><span class="dl-name">${esc(d.name)}</span>
         <button class="dl-cancel" title="Annuler">${svg('close')}</button></div>
       <div class="progress ${d.total ? '' : 'indeterminate'}"><div style="width:${d.total ? pct : ''}%"></div></div>
-      <div class="dl-info">${info}${esc(d.via)}</div></li>`;
+      <div class="dl-info ${d.status ? 'warn' : ''}">${d.status ? esc(d.status) : info + esc(d.via)}</div></li>`;
   }).join('');
   if (dlPos && !box.hidden && !dlMoving) placeDownloads(dlPos.x, dlPos.y);
 }
@@ -1276,11 +1401,8 @@ async function mqImport(download) {
   }
   if (!toFetch.length) return toast('Toutes ces sourates sont déjà téléchargées ✔');
   toast(`Téléchargement de ${toFetch.length} sourate(s)… Vous pouvez écouter pendant ce temps.`);
-  const results = await Promise.all(toFetch.map((it) => downloadMedia(it.url, it.name, it.id, { artist: m.reciter, quiet: true })));
-  const ok = results.filter(Boolean).length;
-  toast(ok === toFetch.length
-    ? `✔ ${ok} sourate(s) de ${m.reciter} téléchargée(s) — disponibles hors-ligne`
-    : `${ok} / ${toFetch.length} sourates téléchargées. Relancez pour réessayer les autres.`, ok === toFetch.length ? '' : 'error');
+  // Le bilan s'affiche quand tous les téléchargements sont terminés (voir runDownload)
+  toFetch.forEach((it) => downloadMedia(it.url, it.name, it.id, { artist: m.reciter, quiet: true }));
 }
 
 /* ================= Stockage ================= */
@@ -1335,9 +1457,11 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   const last = localStorage.getItem('last');
   if (last && findItem(last)) load(last, false);
 
+  // Détecte le serveur local (relais), puis reprend les téléchargements interrompus
   fetch('api/ping').then((r) => (r.ok ? r.json() : null))
     .then((j) => { state.proxy = j?.app === 'mediaplayer'; })
-    .catch(() => {});
+    .catch(() => {})
+    .finally(() => { if (DB.db) resumeDownloads(true); });
 
   // Lien partagé depuis une autre application (Android : « Partager » → MediaPlayer)
   const params = new URLSearchParams(location.search);

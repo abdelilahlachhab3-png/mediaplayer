@@ -1,6 +1,6 @@
 // Service worker : met l'application en cache pour qu'elle s'ouvre hors-ligne.
 // Les médias eux-mêmes sont stockés dans IndexedDB par app.js.
-const CACHE = 'mediaplayer-v6';
+const CACHE = 'mediaplayer-v7';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',

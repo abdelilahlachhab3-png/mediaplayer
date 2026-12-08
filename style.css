@@ -232,6 +232,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .progress.indeterminate div { width: 35%; animation: indet 1.2s ease-in-out infinite; }
 @keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .dl-info { font-size: 12px; color: var(--muted); }
+.dl-info.warn { color: #fbbf24; }
 
 /* ---------- Boîte de dialogue ---------- */
 dialog {
