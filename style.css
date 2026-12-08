@@ -20,7 +20,8 @@ body {
   font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   display: flex;
   flex-direction: column;
-  padding-bottom: calc(var(--controls-h) + env(safe-area-inset-bottom));
+  /* --controls-h = hauteur réelle de la barre du bas (mesurée par app.js, zone sûre incluse) */
+  padding-bottom: var(--controls-h);
   -webkit-tap-highlight-color: transparent;
 }
 button, input, select { font: inherit; color: inherit; }
@@ -62,6 +63,7 @@ svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
 .layout {
   flex: 1; min-height: 0;
   display: grid; grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-rows: minmax(0, 1fr); /* les panneaux occupent toute la hauteur disponible */
   gap: 16px; padding: 16px;
 }
 
@@ -71,7 +73,7 @@ svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
   overflow: hidden; min-height: 240px;
   display: flex; align-items: center; justify-content: center;
 }
-.stage video { width: 100%; height: 100%; max-height: calc(100vh - var(--controls-h) - 110px); object-fit: contain; display: block; }
+.stage video { width: 100%; height: 100%; object-fit: contain; display: block; }
 .stage:fullscreen video { max-height: 100vh; }
 .stage.is-audio video, .stage.empty video { position: absolute; opacity: 0; pointer-events: none; }
 .stage-play { position: absolute; inset: 0; background: none; border: 0; cursor: pointer; }
@@ -108,7 +110,6 @@ svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
 .library {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-  max-height: calc(100vh - var(--controls-h) - 90px);
 }
 .tabs { display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .tab {
@@ -206,7 +207,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 
 /* ---------- Téléchargements ---------- */
 .downloads {
-  position: fixed; right: 16px; bottom: calc(var(--controls-h) + 16px + env(safe-area-inset-bottom));
+  position: fixed; right: 16px; bottom: calc(var(--controls-h) + 16px);
   width: min(360px, calc(100vw - 32px)); z-index: 40;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: 0 12px 40px #0008; overflow: hidden;
@@ -330,7 +331,9 @@ body.dragging .drop-overlay { display: grid; }
 /* ---------- Téléphone / tablette ---------- */
 @media (max-width: 860px) {
   :root { --controls-h: 128px; }
-  .layout { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 10px; }
+  /* Téléphone : la page défile, la liste prend sa hauteur naturelle */
+  body { height: auto; min-height: 100%; }
+  .layout { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 10px; gap: 10px; }
   .stage { min-height: 0; aspect-ratio: 16 / 9; position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 10; }
   .stage.is-audio { aspect-ratio: auto; padding: 24px 0; }
   .stage.empty { aspect-ratio: auto; position: static; }

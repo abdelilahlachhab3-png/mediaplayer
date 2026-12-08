@@ -1309,6 +1309,15 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+/* Hauteur réelle de la barre du bas → les panneaux remplissent exactement l'espace au-dessus */
+{
+  const controls = $('#controls');
+  const setH = () => document.documentElement.style.setProperty('--controls-h', controls.offsetHeight + 'px');
+  setH();
+  if ('ResizeObserver' in window) new ResizeObserver(setH).observe(controls);
+  else window.addEventListener('resize', setH);
+}
+
 /* ================= Démarrage ================= */
 (async function init() {
   syncModes();
