@@ -97,6 +97,184 @@ function toast(msg, type = '') {
   setTimeout(() => el.remove(), type === 'error' ? 6000 : 3000);
 }
 
+/* ================= YouTube ================= */
+// Identifiant d'une vidéo YouTube (watch, youtu.be, shorts, embed, live ; www., m., music.)
+function youtubeId(url) {
+  try {
+    const u = new URL(url);
+    const h = u.hostname.replace(/^(www|m|music)\./, '');
+    let id = null;
+    if (h === 'youtu.be') id = u.pathname.split('/')[1];
+    else if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+      id = u.searchParams.get('v') || (u.pathname.match(/^\/(shorts|embed|live|v)\/([^/?#]+)/) || [])[2];
+    }
+    return id && /^[\w-]{11}$/.test(id) ? id : null;
+  } catch { return null; }
+}
+const ytWatchUrl = (id) => `https://www.youtube.com/watch?v=${id}`;
+
+/* Lecteur unique pour le reste de l'application : il se comporte comme l'élément <video>
+   (src, play, pause, currentTime, duration, volume, événements…), mais confie les liens
+   YouTube au lecteur officiel intégré de YouTube (les vidéos YouTube ne sont pas des fichiers
+   lisibles directement, et leurs conditions imposent leur lecteur). */
+function createPlayer(video) {
+  const bus = new EventTarget();
+  const fire = (t) => bus.dispatchEvent(new Event(t));
+  const yt = { on: false, id: null, p: null, ready: false, api: null, paused: true, ended: false, dur: NaN, meta: false,
+    wantPlay: false, seek: null, timer: null, err: 0, host: null };
+  ['play', 'pause', 'ended', 'error', 'loadedmetadata', 'durationchange', 'timeupdate', 'seeking']
+    .forEach((t) => video.addEventListener(t, () => { if (!yt.on) fire(t); }));
+  video.addEventListener('volumechange', () => fire('volumechange'));
+
+  function loadApi() {
+    if (yt.api) return yt.api;
+    yt.api = new Promise((resolve, reject) => {
+      if (window.YT?.Player) return resolve();
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { prevReady?.(); resolve(); };
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.onerror = () => { yt.api = null; s.remove(); reject(new Error('api')); };
+      document.head.append(s);
+    });
+    return yt.api;
+  }
+  const now = () => {
+    if (yt.seek && Date.now() - yt.seek.at < 800) return yt.seek.t; // juste après un saut, YouTube renvoie encore l'ancienne position
+    try { return yt.p?.getCurrentTime?.() || 0; } catch { return 0; }
+  };
+  function tick() {
+    if (!yt.on || !yt.ready) return;
+    const d = yt.p.getDuration?.() || 0;
+    if (d > 0 && d !== yt.dur) {
+      yt.dur = d;
+      fire('durationchange');
+      if (!yt.meta) { yt.meta = true; fire('loadedmetadata'); }
+    }
+    if (!yt.paused) fire('timeupdate');
+  }
+  function onState(e) {
+    if (!yt.on) return;
+    const S = window.YT.PlayerState;
+    yt.ended = e.data === S.ENDED;
+    if (e.data === S.PLAYING) {
+      if (yt.paused) { yt.paused = false; fire('play'); }
+      tick();
+    } else if (e.data === S.PAUSED) {
+      if (!yt.paused) { yt.paused = true; fire('pause'); }
+    } else if (e.data === S.ENDED) {
+      if (!yt.paused) { yt.paused = true; fire('pause'); }
+      fire('ended');
+    }
+  }
+  function applySettings() {
+    yt.p.setVolume(Math.round(video.volume * 100));
+    if (video.muted) yt.p.mute(); else yt.p.unMute();
+    yt.p.setPlaybackRate(video.playbackRate);
+  }
+  async function open(id) {
+    yt.on = true; yt.id = id; yt.paused = true; yt.dur = NaN; yt.meta = false; yt.ended = false;
+    yt.wantPlay = false; yt.seek = null; yt.err = 0;
+    video.pause(); video.removeAttribute('src'); video.load();
+    stage.classList.add('is-yt');
+    try { await loadApi(); } catch {
+      if (yt.id === id) { yt.err = -1; fire('error'); }
+      return;
+    }
+    if (!yt.on || yt.id !== id) return;
+    if (yt.p) {
+      if (!yt.ready) return; // onReady chargera la vidéo voulue
+      if (yt.wantPlay) yt.p.loadVideoById(id); else yt.p.cueVideoById(id);
+      applySettings();
+      return;
+    }
+    if (!yt.host) {
+      yt.host = document.createElement('div');
+      yt.host.className = 'yt-wrap';
+      yt.host.innerHTML = '<div></div>';
+      video.after(yt.host);
+    }
+    yt.p = new window.YT.Player(yt.host.firstChild, {
+      host: 'https://www.youtube-nocookie.com',
+      width: '100%', height: '100%',
+      playerVars: { playsinline: 1, controls: 0, rel: 0, fs: 0, disablekb: 1, iv_load_policy: 3, modestbranding: 1 },
+      events: {
+        onReady: () => {
+          yt.ready = true;
+          if (!yt.on) return;
+          if (yt.wantPlay) yt.p.loadVideoById(yt.id); else yt.p.cueVideoById(yt.id);
+          applySettings();
+        },
+        onStateChange: onState,
+        onError: (e) => { if (yt.on) { yt.err = e.data; fire('error'); } },
+      },
+    });
+    yt.timer = yt.timer || setInterval(tick, 250);
+  }
+  function close() {
+    if (!yt.on) return;
+    yt.on = false; yt.id = null;
+    try { yt.p?.stopVideo?.(); } catch { /* lecteur pas prêt */ }
+    stage.classList.remove('is-yt');
+    if (!yt.paused) { yt.paused = true; fire('pause'); }
+  }
+
+  return {
+    addEventListener: (...a) => bus.addEventListener(...a),
+    get src() { return yt.on ? ytWatchUrl(yt.id) : video.src; },
+    set src(v) {
+      const id = youtubeId(v);
+      if (id) return open(id);
+      close();
+      video.src = v;
+    },
+    getAttribute: (n) => (yt.on && n === 'src' ? ytWatchUrl(yt.id) : video.getAttribute(n)),
+    removeAttribute(n) { if (n === 'src') close(); video.removeAttribute(n); },
+    load: () => video.load(),
+    play() {
+      if (!yt.on) return video.play();
+      yt.wantPlay = true;
+      if (yt.ready) yt.p.playVideo();
+      return Promise.resolve();
+    },
+    pause() {
+      if (!yt.on) return video.pause();
+      yt.wantPlay = false;
+      if (yt.ready) yt.p.pauseVideo();
+    },
+    get paused() { return yt.on ? yt.paused : video.paused; },
+    get duration() { return yt.on ? yt.dur : video.duration; },
+    get currentTime() { return yt.on ? now() : video.currentTime; },
+    set currentTime(t) {
+      if (!yt.on) { video.currentTime = t; return; }
+      if (!yt.ready) return;
+      yt.seek = { t, at: Date.now() };
+      yt.p.seekTo(t, true);
+      fire('seeking');
+      fire('timeupdate');
+    },
+    get seeking() { return yt.on ? false : video.seeking; },
+    get ended() { return yt.on ? yt.ended : video.ended; },
+    get readyState() { return yt.on ? (yt.meta ? 4 : 0) : video.readyState; },
+    get playbackRate() { return video.playbackRate; },
+    set playbackRate(r) { video.playbackRate = r; if (yt.on && yt.ready) yt.p.setPlaybackRate(r); },
+    get volume() { return video.volume; },
+    set volume(v) { video.volume = v; if (yt.ready) yt.p.setVolume(Math.round(v * 100)); },
+    get muted() { return video.muted; },
+    set muted(m) { video.muted = m; if (yt.ready) { if (m) yt.p.mute(); else yt.p.unMute(); } },
+    requestPictureInPicture: () => (yt.on ? Promise.reject(new Error('youtube')) : video.requestPictureInPicture()),
+    get webkitEnterFullscreen() { return !yt.on && video.webkitEnterFullscreen ? () => video.webkitEnterFullscreen() : undefined; },
+    get isYoutube() { return yt.on; },
+    // Message d'erreur YouTube lisible (0 = pas une erreur YouTube)
+    get ytError() { return yt.on ? yt.err : 0; },
+    // Titre et chaîne de la vidéo YouTube en cours
+    ytMeta() {
+      if (!yt.on || !yt.ready) return null;
+      try { const d = yt.p.getVideoData(); return d?.title ? { title: d.title, author: d.author || '' } : null; } catch { return null; }
+    },
+  };
+}
+
 /* ================= Base de données (IndexedDB) ================= */
 const DB = {
   db: null,
@@ -121,7 +299,7 @@ const DB = {
 };
 
 /* ================= Paramètres ================= */
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.0.2';
 const SETTINGS_DEFAULT = { theme: 'dark', resume: true, autoNext: true };
 let settings = { ...SETTINGS_DEFAULT };
 try { settings = { ...SETTINGS_DEFAULT, ...JSON.parse(localStorage.getItem('settings') || '{}') }; } catch { /* valeurs par défaut */ }
@@ -140,8 +318,8 @@ const state = {
   openPlaylist: null, // playlist affichée dans l'onglet « Playlists »
   queue: [],          // ordre de lecture (liste affichée au moment du clic)
 };
-const player = $('#player');
 const stage = $('#stage');
+const player = createPlayer($('#player'));
 let currentURL = null;
 const findItem = (id) => state.items.find((i) => i.id === id);
 
@@ -186,7 +364,9 @@ function itemHTML(i) {
     i.duration ? fmtTime(i.duration) : '',
     fmtSize(i.size),
   ].filter(Boolean).map((p) => `<bdi>${esc(p)}</bdi>`).join(' · ');
-  const badge = i.blob ? '<span class="pill">hors-ligne</span>' : '<span class="pill stream">en ligne</span>';
+  const yid = !i.blob && youtubeId(i.url);
+  const badge = i.blob ? '<span class="pill">hors-ligne</span>'
+    : yid ? '<span class="pill yt">YouTube</span>' : '<span class="pill stream">en ligne</span>';
   const fav = i.fav ? `<span class="fav-mark" title="Favori">${svg('heart')}</span>` : '';
   const pos = settings.resume && positions[i.id];
   const resume = pos && i.duration
@@ -194,9 +374,13 @@ function itemHTML(i) {
     : '';
   const main = i.blob
     ? `<button data-act="save" title="Enregistrer sur l'appareil">${svg('save')}</button>`
+    : yid ? ''
     : `<button data-act="dl" title="Télécharger pour l'écoute hors-ligne">${svg('download')}</button>`;
+  const thumb = yid
+    ? `<div class="thumb video yt" style="background-image:url('https://i.ytimg.com/vi/${yid}/mqdefault.jpg')"></div>`
+    : `<div class="thumb ${i.kind}">${svg(i.kind === 'audio' ? 'music' : 'movie')}</div>`;
   return `<li class="item ${i.id === state.currentId ? 'active' : ''}" data-id="${i.id}">
-    <div class="thumb ${i.kind}">${svg(i.kind === 'audio' ? 'music' : 'movie')}</div>
+    ${thumb}
     <div class="info">
       <div class="name-row"><span class="name" dir="auto" title="${esc(i.name)}">${esc(i.name)}</span>${fav}${badge}</div>
       <div class="meta">${meta}</div>${resume}
@@ -311,6 +495,8 @@ function showItemMenu(anchor, it) {
     entries.push({ label: "Enregistrer sur l'appareil", icon: 'save', action: () => saveToDevice(it) });
     if (navigator.canShare) entries.push({ label: 'Partager', icon: 'share', action: () => shareItem(it) });
     if (it.url) entries.push({ label: `Libérer l'espace (${fmtSize(it.blob.size)}) — garder en ligne`, icon: 'cloud', action: () => freeItems([it], it.name) });
+  } else if (youtubeId(it.url)) {
+    entries.push({ label: 'Ouvrir dans YouTube', icon: 'link', action: () => window.open(it.url, '_blank', 'noopener') });
   } else {
     entries.push({ label: 'Télécharger (hors-ligne)', icon: 'download', action: () => downloadMedia(it.url, it.name, it.id) });
   }
@@ -558,9 +744,10 @@ function load(id, autoplay) {
   stage.classList.remove('empty');
   stage.classList.toggle('is-audio', it.kind === 'audio');
   $('#np-title').textContent = it.name;
-  $('#np-sub').textContent = (it.artist || (it.kind === 'audio' ? 'Audio' : 'Vidéo')) + (it.blob ? ' · hors-ligne' : ' · streaming');
+  const isYt = !it.blob && !!youtubeId(it.url);
+  $('#np-sub').textContent = (it.artist || (it.kind === 'audio' ? 'Audio' : 'Vidéo')) + (it.blob ? ' · hors-ligne' : isYt ? ' · YouTube' : ' · streaming');
   document.title = it.name + ' — MediaPlayer';
-  $('#btn-pip').disabled = it.kind === 'audio' || !document.pictureInPictureEnabled;
+  $('#btn-pip').disabled = it.kind === 'audio' || isYt || !document.pictureInPictureEnabled;
   syncFavBtn();
   updateMediaSession(it);
   renderList();
@@ -643,7 +830,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveP
 window.addEventListener('pagehide', () => savePos(true));
 player.addEventListener('error', () => {
   if (!player.getAttribute('src')) return;
-  toast('Impossible de lire ce média (format non pris en charge ou lien invalide).', 'error');
+  const yerr = player.ytError;
+  if (yerr === 101 || yerr === 150) toast("Cette vidéo YouTube ne peut pas être lue ici : son propriétaire l'interdit hors de YouTube, ou elle n'est plus disponible. Ouvrez-la dans l'application YouTube (menu ⋮).", 'error');
+  else if (yerr === 100) toast('Cette vidéo YouTube est introuvable (supprimée ou privée).', 'error');
+  else if (yerr === -1) toast('Impossible de joindre YouTube. Vérifiez votre connexion Internet.', 'error');
+  else if (yerr) toast('YouTube ne peut pas lire cette vidéo.', 'error');
+  else toast('Impossible de lire ce média (format non pris en charge ou lien invalide).', 'error');
 });
 player.addEventListener('loadedmetadata', () => {
   if (pendingResume && pendingResume.id === state.currentId) {
@@ -655,6 +847,18 @@ player.addEventListener('loadedmetadata', () => {
     }
   }
   const it = findItem(state.currentId);
+  // Vidéo YouTube ajoutée sans nom : on prend son vrai titre et sa chaîne
+  const meta = player.ytMeta();
+  if (it && meta && (it.ytAuto || it.name === youtubeId(it.url))) {
+    it.name = meta.title;
+    if (!it.artist && meta.author) it.artist = meta.author;
+    delete it.ytAuto;
+    $('#np-title').textContent = it.name;
+    document.title = it.name + ' — MediaPlayer';
+    updateMediaSession(it);
+    DB.put(it).catch(() => {});
+    renderList();
+  }
   if (it && isFinite(player.duration) && !it.duration) {
     it.duration = player.duration;
     DB.put(it).catch(() => {});
@@ -1050,18 +1254,26 @@ dialog.addEventListener('close', () => {
   const name = $('#url-name').value.trim();
   if (!url || action === 'cancel' || !action) return;
   if (!/^https?:\/\//i.test(url)) return toast('Le lien doit commencer par http:// ou https://', 'error');
+  if (action === 'download' && youtubeId(url)) {
+    toast('Les vidéos YouTube ne se téléchargent pas : elle est ajoutée pour être lue en ligne.');
+    return addStream(url, name);
+  }
   if (action === 'stream') addStream(url, name);
   if (action === 'download') downloadMedia(url, name);
 });
 
 async function addStream(url, name) {
-  const existing = state.items.find((i) => i.url === url);
+  const yid = youtubeId(url);
+  if (yid) url = ytWatchUrl(yid); // une seule forme de lien, pour repérer les doublons
+  const existing = state.items.find((i) => i.url === url || (yid && youtubeId(i.url) === yid));
   if (existing) return load(existing.id, true);
-  const fname = nameFromUrl(url);
+  const fname = yid ? 'YouTube' : nameFromUrl(url);
   const item = {
-    id: uid(), name: name || stripExt(fname), filename: fname, kind: kindOf('', url) || 'video',
+    id: uid(), name: name || (yid ? 'Vidéo YouTube' : stripExt(fname)), filename: fname,
+    kind: yid ? 'video' : kindOf('', url) || 'video',
     url, size: 0, added: Date.now(),
   };
+  if (yid && !name) item.ytAuto = true;
   await DB.put(item);
   state.items.push(item);
   load(item.id, true);
@@ -1106,6 +1318,10 @@ window.addEventListener('online', () => resumeDownloads(true));
 
 // extra : { artist, quiet } — quiet = pas de notification par fichier (téléchargements groupés)
 function downloadMedia(url, name, existingId, extra = {}) {
+  if (youtubeId(url)) {
+    if (!extra.quiet) toast('Les vidéos YouTube ne peuvent pas être téléchargées : elles se lisent en ligne.', 'error');
+    return Promise.resolve();
+  }
   const dup = [...downloads.values()].find((d) => d.url === url);
   if (dup) {
     if (!extra.quiet) toast('Ce téléchargement est déjà en cours.');
