@@ -89,6 +89,7 @@ Avant chaque nouvel envoi au Play Store, augmentez `appVersionCode` (et `appVers
 | ▶️ **Lecture** | MP3, M4A, AAC, WAV, OGG, OPUS, FLAC, MP4, WebM, MOV… (selon le navigateur) |
 | 📂 **Fichiers locaux** | Bouton « Ouvrir des fichiers » ou glisser-déposer. Les fichiers restent dans la bibliothèque. |
 | 🔗 **Liens** | Lecture en streaming ou **téléchargement** d'un lien direct vers un fichier audio ou vidéo |
+| ▶️ **YouTube** | « Ajouter un lien » avec un lien YouTube (watch, youtu.be, shorts…) : lecture dans le lecteur officiel intégré, avec nos commandes, le vrai titre et la miniature. Pas de téléchargement (interdit par YouTube) |
 | ⬇️ **Hors-ligne** | Les médias téléchargés sont stockés dans l'appareil (IndexedDB) et se lisent sans Internet |
 | 💾 **Enregistrer** | Copie le média dans le dossier Téléchargements de l'appareil |
 | 📤 **Partager** | Envoie le fichier vers une autre application (téléphone) |

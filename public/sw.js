@@ -2,7 +2,7 @@
 // Les médias eux-mêmes sont stockés dans IndexedDB par app.js.
 // Mise à jour : la nouvelle version s'installe en arrière-plan puis attend ;
 // l'application affiche un bandeau et envoie « skipWaiting » quand l'utilisateur accepte.
-const CACHE = 'mediaplayer-v11';
+const CACHE = 'mediaplayer-v12';
 const ASSETS = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
