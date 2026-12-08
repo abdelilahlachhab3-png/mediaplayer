@@ -408,6 +408,7 @@ kbd {
 }
 .about { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
 .about b { color: var(--text); }
+.about a { color: var(--accent-text); }
 
 /* ---------- Bandeau de mise à jour ---------- */
 .update-banner {

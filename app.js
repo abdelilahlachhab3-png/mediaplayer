@@ -121,7 +121,7 @@ const DB = {
 };
 
 /* ================= Paramètres ================= */
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.0.1';
 const SETTINGS_DEFAULT = { theme: 'dark', resume: true, autoNext: true };
 let settings = { ...SETTINGS_DEFAULT };
 try { settings = { ...SETTINGS_DEFAULT, ...JSON.parse(localStorage.getItem('settings') || '{}') }; } catch { /* valeurs par défaut */ }
