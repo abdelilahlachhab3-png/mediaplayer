@@ -35,6 +35,11 @@ const ICONS = {
   cloud: 'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z',
   quran: 'M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z',
   replay: 'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z',
+  heart: 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z',
+  heartOutline: 'M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z',
+  settings: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z',
+  upload: 'M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z',
+  refresh: 'M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
 };
 const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 function setIcon(el, name) {
@@ -115,6 +120,13 @@ const DB = {
   del(id) { return this.req('readwrite', (s) => s.delete(id)); },
 };
 
+/* ================= Paramètres ================= */
+const APP_VERSION = '2.0';
+const SETTINGS_DEFAULT = { theme: 'dark', resume: true, autoNext: true };
+let settings = { ...SETTINGS_DEFAULT };
+try { settings = { ...SETTINGS_DEFAULT, ...JSON.parse(localStorage.getItem('settings') || '{}') }; } catch { /* valeurs par défaut */ }
+const saveSettings = () => localStorage.setItem('settings', JSON.stringify(settings));
+
 /* ================= État ================= */
 const state = {
   items: [],
@@ -175,7 +187,8 @@ function itemHTML(i) {
     fmtSize(i.size),
   ].filter(Boolean).map((p) => `<bdi>${esc(p)}</bdi>`).join(' · ');
   const badge = i.blob ? '<span class="pill">hors-ligne</span>' : '<span class="pill stream">en ligne</span>';
-  const pos = positions[i.id];
+  const fav = i.fav ? `<span class="fav-mark" title="Favori">${svg('heart')}</span>` : '';
+  const pos = settings.resume && positions[i.id];
   const resume = pos && i.duration
     ? `<div class="resume" title="Reprise à ${fmtTime(pos)}"><i style="width:${Math.min(100, (pos / i.duration) * 100).toFixed(1)}%"></i></div>`
     : '';
@@ -185,7 +198,7 @@ function itemHTML(i) {
   return `<li class="item ${i.id === state.currentId ? 'active' : ''}" data-id="${i.id}">
     <div class="thumb ${i.kind}">${svg(i.kind === 'audio' ? 'music' : 'movie')}</div>
     <div class="info">
-      <div class="name-row"><span class="name" dir="auto" title="${esc(i.name)}">${esc(i.name)}</span>${badge}</div>
+      <div class="name-row"><span class="name" dir="auto" title="${esc(i.name)}">${esc(i.name)}</span>${fav}${badge}</div>
       <div class="meta">${meta}</div>${resume}
     </div>
     <div class="actions">${main}<button data-act="more" title="Plus d'options">${svg('more')}</button></div>
@@ -200,7 +213,8 @@ function renderList() {
   const list = visibleItems();
   if (!list.length) {
     let msg = 'Aucun résultat.';
-    if (pl && !pl.items.some(findItem)) msg = "Cette playlist est vide.<br>Menu ⋮ d'un média → « Ajouter à une playlist ».";
+    if (pl?.virtual && !pl.items.length) msg = "Aucun favori pour l'instant.<br>Touchez ♡ à côté du titre en cours de lecture, ou menu ⋮ d'un média → « Ajouter aux favoris ».";
+    else if (pl && !pl.items.some(findItem)) msg = "Cette playlist est vide.<br>Menu ⋮ d'un média → « Ajouter à une playlist ».";
     else if (!state.items.length) msg = 'Votre bibliothèque est vide.<br>Ouvrez des fichiers ou ajoutez un lien.';
     ul.innerHTML = `<li class="empty-list">${msg}</li>`;
     return;
@@ -280,10 +294,11 @@ $('#list').addEventListener('scroll', hideMenu, { passive: true });
 function showItemMenu(anchor, it) {
   const pl = currentPlaylist();
   const entries = [
+    { label: it.fav ? 'Retirer des favoris' : 'Ajouter aux favoris', icon: it.fav ? 'heart' : 'heartOutline', action: () => toggleFav(it) },
     { label: 'Renommer', icon: 'edit', action: () => openRename(it) },
     { label: 'Ajouter à une playlist', icon: 'playlistAdd', action: () => openPlaylistPicker(it) },
   ];
-  if (pl) {
+  if (pl && !pl.virtual) {
     const idx = pl.items.indexOf(it.id);
     entries.push(
       { label: 'Monter', icon: 'up', disabled: idx <= 0, action: () => movePlItem(pl, idx, -1) },
@@ -308,7 +323,13 @@ function loadPlaylists() {
   try { return JSON.parse(localStorage.getItem('playlists')) || []; } catch { return []; }
 }
 function savePlaylists() { localStorage.setItem('playlists', JSON.stringify(state.playlists)); }
-function findPl(id) { return state.playlists.find((p) => p.id === id); }
+/* Playlist virtuelle « Favoris » : construite à la volée à partir des médias marqués ❤ */
+const FAV_ID = '__fav';
+function favPlaylist() {
+  const items = state.items.filter((i) => i.fav).sort((a, b) => (b.favAt || 0) - (a.favAt || 0)).map((i) => i.id);
+  return { id: FAV_ID, name: 'Favoris', virtual: true, items };
+}
+function findPl(id) { return id === FAV_ID ? favPlaylist() : state.playlists.find((p) => p.id === id); }
 function currentPlaylist() {
   if (state.filter !== 'playlists' || !state.openPlaylist) return null;
   const pl = findPl(state.openPlaylist);
@@ -336,18 +357,15 @@ function renderListHead(pl) {
 }
 function renderPlaylists(ul) {
   const q = state.search;
-  const pls = state.playlists.filter((p) => !q || p.name.toLowerCase().includes(q));
-  if (!pls.length) {
-    ul.innerHTML = `<li class="empty-list">${state.playlists.length ? 'Aucun résultat.'
-      : "Aucune playlist pour l'instant.<br>Cliquez sur « Nouvelle playlist » pour en créer une."}</li>`;
-    return;
-  }
+  const pls = [favPlaylist(), ...state.playlists].filter((p) => !q || p.name.toLowerCase().includes(q));
+  if (!pls.length) { ul.innerHTML = '<li class="empty-list">Aucun résultat.</li>'; return; }
   ul.innerHTML = pls.map((p) => `<li class="item" data-pl="${p.id}">
-    <div class="thumb pl">${svg('queue')}</div>
+    <div class="thumb ${p.virtual ? 'fav' : 'pl'}">${svg(p.virtual ? 'heart' : 'queue')}</div>
     <div class="info"><div class="name" dir="auto" title="${esc(p.name)}">${esc(p.name)}</div><div class="meta">${plStats(p)}</div></div>
     <div class="actions"><button data-act="pl-play" title="Lire">${svg('play')}</button>
       <button data-act="pl-more" title="Plus d'options">${svg('more')}</button></div>
-  </li>`).join('');
+  </li>`).join('') + (state.playlists.length || q ? ''
+    : `<li class="empty-list small">Créez vos propres playlists avec « Nouvelle playlist ».</li>`);
 }
 $('#list-head').addEventListener('click', (e) => {
   const btn = e.target.closest('button');
@@ -409,19 +427,47 @@ function showPlaylistMenu(anchor, pl) {
       const freeable = pl.items.map(findItem).filter((i) => i?.blob && i.url);
       return freeable.length ? [{ label: `Libérer l'espace (${fmtSize(sizeOf(freeable))})`, icon: 'cloud', action: () => freeItems(freeable, pl.name) }] : [];
     })(),
-    { label: 'Renommer', icon: 'edit', action: () => {
-      const n = prompt('Nouveau nom :', pl.name)?.trim();
-      if (n) { pl.name = n; savePlaylists(); renderList(); }
-    } },
-    '-',
-    { label: 'Supprimer la playlist', icon: 'delete', danger: true, action: () => {
-      if (!confirm(`Supprimer la playlist « ${pl.name} » ?\nLes médias restent dans la bibliothèque.`)) return;
-      state.playlists = state.playlists.filter((p) => p !== pl);
-      savePlaylists();
-      renderList();
-    } },
+    ...(pl.virtual ? [] : [
+      { label: 'Renommer', icon: 'edit', action: () => {
+        const n = prompt('Nouveau nom :', pl.name)?.trim();
+        if (n) { pl.name = n; savePlaylists(); renderList(); }
+      } },
+      '-',
+      { label: 'Supprimer la playlist', icon: 'delete', danger: true, action: () => {
+        if (!confirm(`Supprimer la playlist « ${pl.name} » ?\nLes médias restent dans la bibliothèque.`)) return;
+        state.playlists = state.playlists.filter((p) => p !== pl);
+        savePlaylists();
+        renderList();
+      } },
+    ]),
   ]);
 }
+
+/* --- Favoris --- */
+async function toggleFav(it) {
+  it.fav = !it.fav;
+  if (it.fav) it.favAt = Date.now(); else { delete it.fav; delete it.favAt; }
+  try { await DB.put(it); } catch { /* conservé en mémoire pour cette session */ }
+  if (it.id === state.currentId) {
+    syncFavBtn();
+    const btn = $('#btn-fav');
+    btn.classList.remove('pulse');
+    if (it.fav) { void btn.offsetWidth; btn.classList.add('pulse'); }
+  }
+  renderList();
+  toast(it.fav ? `❤ Ajouté aux favoris` : 'Retiré des favoris');
+}
+function syncFavBtn() {
+  const btn = $('#btn-fav');
+  const it = findItem(state.currentId);
+  btn.hidden = !it;
+  if (!it) return;
+  setIcon(btn, it.fav ? 'heart' : 'heartOutline');
+  btn.classList.toggle('on', !!it.fav);
+  btn.title = it.fav ? 'Retirer des favoris (H)' : 'Ajouter aux favoris (H)';
+  btn.setAttribute('aria-pressed', it.fav ? 'true' : 'false');
+}
+$('#btn-fav').addEventListener('click', () => { const it = findItem(state.currentId); if (it) toggleFav(it); });
 
 /* --- Renommer un média --- */
 const renameDialog = $('#rename-dialog');
@@ -503,7 +549,7 @@ function load(id, autoplay) {
   if (state.currentId && state.currentId !== id) savePos(true);
   if (state.currentId !== id) clearAb(true);
   state.currentId = id;
-  pendingResume = positions[id] ? { id, t: positions[id] } : null;
+  pendingResume = settings.resume && positions[id] ? { id, t: positions[id] } : null;
   localStorage.setItem('last', id);
   if (currentURL) { URL.revokeObjectURL(currentURL); currentURL = null; }
   if (it.blob) { currentURL = URL.createObjectURL(it.blob); player.src = currentURL; }
@@ -515,6 +561,7 @@ function load(id, autoplay) {
   $('#np-sub').textContent = (it.artist || (it.kind === 'audio' ? 'Audio' : 'Vidéo')) + (it.blob ? ' · hors-ligne' : ' · streaming');
   document.title = it.name + ' — MediaPlayer';
   $('#btn-pip').disabled = it.kind === 'audio' || !document.pictureInPictureEnabled;
+  syncFavBtn();
   updateMediaSession(it);
   renderList();
   if (autoplay) player.play().catch(() => {});
@@ -563,7 +610,8 @@ player.addEventListener('ended', () => {
     toast('Minuteur de veille : lecture arrêtée 🌙');
     return renderList();
   }
-  if (state.repeat === 'one') { player.currentTime = 0; player.play(); } else step(1, true);
+  if (state.repeat === 'one') { player.currentTime = 0; player.play(); }
+  else if (settings.autoNext) step(1, true);
 });
 
 /* --- Reprise de lecture --- */
@@ -571,7 +619,7 @@ player.addEventListener('ended', () => {
 function savePos(force) {
   const id = state.currentId;
   const d = player.duration;
-  if (!id || pendingResume || !isFinite(d) || d < RESUME_MIN) return false;
+  if (!id || !settings.resume || pendingResume || !isFinite(d) || d < RESUME_MIN) return false;
   const now = Date.now();
   if (!force && now - lastPosSave < 5000) return false;
   lastPosSave = now;
@@ -903,7 +951,7 @@ function stopForSleep() {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') hideMenu();
   if (document.querySelector('dialog[open]')) return;
-  if (e.target.matches('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches?.('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   const actions = {
     ' ': togglePlay, k: togglePlay,
@@ -914,6 +962,8 @@ document.addEventListener('keydown', (e) => {
     n: () => step(1), p: prev, m: () => { player.muted = !player.muted; },
     f: toggleFullscreen, s: () => $('#btn-shuffle').click(), r: () => $('#btn-repeat').click(),
     a: () => $('#btn-ab').click(), j: () => skip(-10), l: () => skip(10),
+    h: () => { const it = findItem(state.currentId); if (it) toggleFav(it); },
+    '?': () => openSettings(true),
   };
   if (actions[k]) { e.preventDefault(); actions[k](); }
 });
@@ -1346,6 +1396,7 @@ async function removeItem(it) {
     stage.classList.toggle('empty', true);
     $('#np-title').textContent = 'Aucun média';
     $('#np-sub').textContent = '—';
+    syncFavBtn();
     $('#t-cur').textContent = $('#t-dur').textContent = '0:00';
     seek.value = 0; setFill(seek, 0);
     document.title = 'MediaPlayer';
@@ -1632,8 +1683,225 @@ $('#btn-install').addEventListener('click', async () => {
   installEvt = null;
   $('#btn-install').hidden = true;
 });
+/* ================= Mises à jour de l'application ================= */
+// La nouvelle version s'installe en arrière-plan ; un bandeau propose de l'appliquer.
+let swReg = null;
+let updateRequested = false;
+const updateBanner = $('#update-banner');
+function showUpdateBanner() {
+  updateBanner.hidden = false;
+  $('#update-status').textContent = 'Une nouvelle version est prête.';
+}
+function watchInstalling(reg) {
+  const w = reg.installing;
+  if (!w) return;
+  w.addEventListener('statechange', () => {
+    if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner();
+  });
+}
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    swReg = reg;
+    if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner();
+    watchInstalling(reg);
+    reg.addEventListener('updatefound', () => watchInstalling(reg));
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+  }).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) swReg?.update().catch(() => {}); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!updateRequested) return;
+    savePos(true);
+    location.reload();
+  });
+}
+$('#update-now').addEventListener('click', () => {
+  if (!swReg?.waiting) { updateBanner.hidden = true; return; }
+  updateRequested = true;
+  $('#update-now').disabled = true;
+  $('#update-now').textContent = 'Mise à jour…';
+  swReg.waiting.postMessage('skipWaiting');
+});
+$('#update-later').addEventListener('click', () => { updateBanner.hidden = true; });
+
+/* ================= Fenêtre Paramètres ================= */
+const settingsDialog = $('#settings-dialog');
+const KEYS = [
+  ['Espace / K', 'Lecture / pause'],
+  ['← / →', 'Reculer / avancer de 5 s'],
+  ['J / L', 'Reculer / avancer de 10 s'],
+  ['↑ / ↓', 'Volume'],
+  ['N / P', 'Média suivant / précédent'],
+  ['M', 'Couper le son'],
+  ['F', 'Plein écran'],
+  ['S / R', 'Aléatoire / répétition'],
+  ['A', 'Répéter un passage (A-B)'],
+  ['H', 'Ajouter / retirer des favoris'],
+  ['?', 'Ouvrir cette fenêtre'],
+];
+$('#set-keys').innerHTML = KEYS.map(([k, d]) =>
+  `<dt>${k.split(' / ').map((x) => `<kbd>${esc(x)}</kbd>`).join(' / ')}</dt><dd>${esc(d)}</dd>`).join('');
+// Pas de clavier physique sur la plupart des téléphones : la section est masquée
+$('#set-keys-section').hidden = matchMedia('(hover: none) and (pointer: coarse)').matches;
+$('#app-version').textContent = 'v' + APP_VERSION;
+
+const themeMQ = matchMedia('(prefers-color-scheme: light)');
+function applyTheme() {
+  const t = settings.theme === 'auto' ? (themeMQ.matches ? 'light' : 'dark') : settings.theme;
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f5f3fb' : '#0f0f17');
+}
+themeMQ.addEventListener?.('change', () => { if (settings.theme === 'auto') applyTheme(); });
+
+function syncSettingsUI() {
+  $('#set-theme').querySelectorAll('button').forEach((b) => {
+    const on = b.dataset.v === settings.theme;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+  $('#set-resume').checked = settings.resume;
+  $('#set-autonext').checked = settings.autoNext;
+}
+function openSettings(keys = false) {
+  syncSettingsUI();
+  if (!settingsDialog.open) settingsDialog.showModal();
+  if (keys && !$('#set-keys-section').hidden) $('#set-keys-section').scrollIntoView({ block: 'start' });
+}
+$('#btn-settings').addEventListener('click', () => openSettings());
+$('#set-theme').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (!b) return;
+  settings.theme = b.dataset.v;
+  saveSettings();
+  applyTheme();
+  syncSettingsUI();
+});
+$('#set-resume').addEventListener('change', (e) => {
+  settings.resume = e.target.checked;
+  if (!settings.resume) pendingResume = null;
+  saveSettings();
+  renderList();
+});
+$('#set-autonext').addEventListener('change', (e) => { settings.autoNext = e.target.checked; saveSettings(); });
+
+$('#set-update').addEventListener('click', async () => {
+  const status = $('#update-status');
+  if (!swReg) {
+    status.textContent = 'Mises à jour automatiques indisponibles ici : ouvrez la version publiée (https).';
+    return;
+  }
+  status.textContent = 'Recherche…';
+  try { await swReg.update(); } catch {
+    status.textContent = 'Impossible de vérifier : pas de connexion Internet ?';
+    return;
+  }
+  if (swReg.waiting) showUpdateBanner();
+  else if (swReg.installing) status.textContent = 'Nouvelle version trouvée, téléchargement…';
+  else status.textContent = 'Vous avez la dernière version ✔';
+});
+
+/* --- Sauvegarde / restauration --- */
+// Les fichiers audio ne sont pas exportés (trop lourds) : seulement les infos des médias
+// ayant un lien Internet, qui seront retéléchargeables, plus playlists, positions et réglages.
+const ITEM_FIELDS = ['id', 'name', 'artist', 'url', 'kind', 'mime', 'filename', 'duration', 'added', 'fav', 'favAt'];
+function buildBackup() {
+  const items = state.items.filter((i) => i.url).map((i) => {
+    const o = {};
+    ITEM_FIELDS.forEach((f) => { if (i[f] !== undefined) o[f] = i[f]; });
+    return o;
+  });
+  return {
+    app: 'mediaplayer', format: 1, version: APP_VERSION, exported: new Date().toISOString(),
+    settings, shuffle: state.shuffle, repeat: state.repeat,
+    items,
+    localFiles: state.items.length - items.length,
+    // Les médias locaux restent référencés : utiles si la sauvegarde est restaurée sur le même appareil
+    localRefs: state.items.filter((i) => !i.url).map((i) => ({ id: i.id, fav: i.fav, favAt: i.favAt })),
+    playlists: state.playlists.map(({ id, name, items: ids, created }) => ({ id, name, items: ids, created })),
+    positions,
+  };
+}
+$('#set-export').addEventListener('click', () => {
+  const data = buildBackup();
+  const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = `mediaplayer-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 30000);
+  const skipped = data.localFiles ? ` (${data.localFiles} fichier(s) de l'appareil non inclus)` : '';
+  toast(`Sauvegarde exportée : ${data.items.length} média(s), ${data.playlists.length} playlist(s)${skipped}`);
+});
+$('#set-import').addEventListener('click', () => $('#import-input').click());
+$('#import-input').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { data = null; }
+  if (data?.app !== 'mediaplayer' || !Array.isArray(data.items)) return toast("Ce fichier n'est pas une sauvegarde MediaPlayer.", 'error');
+  try { await importBackup(data); } catch { toast("La restauration a échoué.", 'error'); }
+});
+
+async function importBackup(data) {
+  if (!DB.db) return toast('Stockage local indisponible.', 'error');
+  const map = {}; // id dans la sauvegarde → id local
+  const added = [];
+  for (const src of data.items) {
+    if (typeof src?.url !== 'string' || !/^https?:\/\//i.test(src.url)) continue;
+    let it = state.items.find((i) => i.url === src.url);
+    if (it) {
+      if (src.fav && !it.fav) { it.fav = true; it.favAt = src.favAt || Date.now(); await DB.put(it); }
+    } else {
+      it = { kind: 'audio', size: 0, added: Date.now() };
+      ITEM_FIELDS.forEach((f) => { if (src[f] !== undefined) it[f] = src[f]; });
+      it.name = String(it.name || nameFromUrl(it.url));
+      if (it.kind !== 'audio' && it.kind !== 'video') it.kind = kindOf(it.mime, it.filename || it.url) || 'audio';
+      if (!it.id || findItem(it.id)) it.id = uid();
+      await DB.put(it);
+      state.items.push(it);
+      added.push(it);
+    }
+    if (src.id) map[src.id] = it.id;
+  }
+  // Fichiers de l'appareil : retrouvés seulement s'ils existent encore ici (même appareil)
+  for (const ref of data.localRefs || []) {
+    const it = findItem(ref.id);
+    if (!it) continue;
+    map[ref.id] = it.id;
+    if (ref.fav && !it.fav) { it.fav = true; it.favAt = ref.favAt || Date.now(); await DB.put(it); }
+  }
+  let plNew = 0;
+  for (const p of data.playlists || []) {
+    if (!p?.name || !Array.isArray(p.items)) continue;
+    const ids = p.items.map((id) => map[id]).filter(Boolean);
+    let pl = state.playlists.find((x) => x.name === p.name);
+    if (!pl) { pl = { id: uid(), name: String(p.name), items: [], created: p.created || Date.now() }; state.playlists.push(pl); plNew++; }
+    ids.forEach((id) => { if (!pl.items.includes(id)) pl.items.push(id); });
+  }
+  savePlaylists();
+  let posN = 0;
+  for (const [id, t] of Object.entries(data.positions || {})) {
+    if (map[id] && !positions[map[id]] && Number.isFinite(t)) { positions[map[id]] = t; posN++; }
+  }
+  if (posN) persistPositions();
+  if (data.settings && typeof data.settings === 'object') {
+    for (const k of Object.keys(SETTINGS_DEFAULT)) {
+      if (typeof data.settings[k] === typeof SETTINGS_DEFAULT[k]) settings[k] = data.settings[k];
+    }
+    saveSettings();
+    applyTheme();
+    syncSettingsUI();
+  }
+  renderList();
+  syncFavBtn();
+  toast(`Restauration terminée : ${added.length} média(s) ajouté(s), ${plNew} playlist(s) créée(s)`);
+  const todo = added.filter((i) => !i.blob);
+  if (todo.length && confirm(`Télécharger maintenant les ${todo.length} média(s) restauré(s) pour l'écoute hors-ligne ?\n\nSinon, ils s'écouteront en ligne et vous pourrez les télécharger plus tard.`)) {
+    todo.forEach((i) => downloadMedia(i.url, i.name, i.id, { artist: i.artist || '', quiet: true }));
+  }
 }
 
 /* Hauteur réelle de la barre du bas → les panneaux remplissent exactement l'espace au-dessus.
@@ -1648,6 +1916,7 @@ else window.addEventListener('resize', syncControlsH);
 
 /* ================= Démarrage ================= */
 (async function init() {
+  applyTheme();
   syncModes();
   stage.classList.add('empty');
   try {
