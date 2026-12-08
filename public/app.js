@@ -958,8 +958,55 @@ function filenameFromHeaders(res) {
   try { return m ? decodeURIComponent(m[1]) : ''; } catch { return m[1]; }
 }
 
+/* --- Fenêtre des téléchargements déplaçable (souris et doigt) --- */
+const dlBox = $('#downloads');
+const dlHead = dlBox.querySelector('.downloads-head');
+let dlPos = null; // { x, y } choisi par l'utilisateur, sinon position par défaut (en bas à droite)
+let dlMoving = false; // vrai pendant un glisser : les rafraîchissements ne doivent pas replacer la fenêtre
+try { dlPos = JSON.parse(localStorage.getItem('dlPos')); } catch { dlPos = null; }
+function placeDownloads(x, y) {
+  const maxX = Math.max(0, innerWidth - dlBox.offsetWidth);
+  const maxY = Math.max(0, innerHeight - dlBox.offsetHeight);
+  x = Math.min(Math.max(0, x), maxX);
+  y = Math.min(Math.max(0, y), maxY);
+  Object.assign(dlBox.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
+}
+function resetDownloadsPos() {
+  dlPos = null;
+  localStorage.removeItem('dlPos');
+  Object.assign(dlBox.style, { left: '', top: '', right: '', bottom: '' });
+}
+dlHead.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || e.target.closest('button')) return;
+  e.preventDefault();
+  const r = dlBox.getBoundingClientRect();
+  const dx = e.clientX - r.left;
+  const dy = e.clientY - r.top;
+  dlHead.setPointerCapture(e.pointerId);
+  dlMoving = true;
+  dlBox.classList.add('moving');
+  const move = (ev) => placeDownloads(ev.clientX - dx, ev.clientY - dy);
+  const end = () => {
+    dlHead.removeEventListener('pointermove', move);
+    dlHead.removeEventListener('pointerup', end);
+    dlHead.removeEventListener('pointercancel', end);
+    dlMoving = false;
+    dlBox.classList.remove('moving');
+    if (!dlBox.style.left) return; // simple clic sans déplacement
+    const b = dlBox.getBoundingClientRect();
+    dlPos = { x: Math.round(b.left), y: Math.round(b.top) };
+    localStorage.setItem('dlPos', JSON.stringify(dlPos));
+  };
+  dlHead.addEventListener('pointermove', move);
+  dlHead.addEventListener('pointerup', end);
+  dlHead.addEventListener('pointercancel', end);
+});
+dlHead.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) resetDownloadsPos(); });
+// Garde la fenêtre visible si l'écran change de taille ou si la liste s'allonge
+window.addEventListener('resize', () => { if (dlPos && !dlBox.hidden && !dlMoving) placeDownloads(dlPos.x, dlPos.y); });
+
 function renderDownloads() {
-  const box = $('#downloads');
+  const box = dlBox;
   box.hidden = downloads.size === 0;
   const all = [...downloads.values()];
   const waiting = all.filter((d) => !d.started).length;
@@ -976,6 +1023,7 @@ function renderDownloads() {
       <div class="progress ${d.total ? '' : 'indeterminate'}"><div style="width:${d.total ? pct : ''}%"></div></div>
       <div class="dl-info">${info}${esc(d.via)}</div></li>`;
   }).join('');
+  if (dlPos && !box.hidden && !dlMoving) placeDownloads(dlPos.x, dlPos.y);
 }
 $('#dl-list').addEventListener('click', (e) => {
   if (!e.target.closest('.dl-cancel')) return;
