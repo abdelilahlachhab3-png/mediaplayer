@@ -1,8 +1,8 @@
 {
     "packageId":  "io.github.abdelilahlachhab3.mediaplayer",
     "host":  "abdelilahlachhab3-png.github.io",
-    "name":  "MediaPlayer",
-    "launcherName":  "MediaPlayer",
+    "name":  "Coran & Audio",
+    "launcherName":  "Coran & Audio",
     "display":  "standalone",
     "themeColor":  "#0F0F17",
     "themeColorDark":  "#0F0F17",
@@ -20,8 +20,8 @@
                        "path":  "./upload.keystore",
                        "alias":  "upload"
                    },
-    "appVersionName":  "2.0.1",
-    "appVersionCode":  2,
+    "appVersionName":  "2.0.3",
+    "appVersionCode":  3,
     "shortcuts":  [
 
                   ],
@@ -71,5 +71,5 @@
     "displayOverride":  [
 
                         ],
-    "appVersion":  "2.0.1"
+    "appVersion":  "2.0.3"
 }

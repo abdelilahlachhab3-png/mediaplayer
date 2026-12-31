@@ -1,6 +1,6 @@
 {
-  "name": "MediaPlayer — Lecteur audio & vidéo",
-  "short_name": "MediaPlayer",
+  "name": "Coran & Audio — Lecteur audio & vidéo",
+  "short_name": "Coran & Audio",
   "description": "Lire et télécharger des audios et vidéos, sur PC et téléphone, même hors-ligne.",
   "lang": "fr",
   "start_url": "./",

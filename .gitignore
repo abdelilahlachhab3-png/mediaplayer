@@ -16,3 +16,6 @@ android/*.apk
 android/*.aab
 android/*.idsig
 android/local.properties
+
+# Adresses des testeurs (données personnelles, ne jamais publier)
+play-store/testeurs.csv

@@ -6,6 +6,30 @@
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#g)"/>
-  <circle cx="256" cy="256" r="169" fill="#fff" fill-opacity=".18"/>
-  <path d="M205 148v216l179-108z" fill="#fff"/>
+  <circle cx="256" cy="256" r="196" fill="#fff" fill-opacity=".12"/>
+  <g transform="translate(0 -40)">
+    <!-- Rehal : porte-Coran en X -->
+    <g stroke="#fff" stroke-width="24" stroke-linecap="round" stroke-opacity=".92">
+      <path d="M150 306 L322 440"/>
+      <path d="M362 306 L190 440"/>
+    </g>
+    <!-- Mushaf ouvert -->
+    <path d="M256 196 C222 170 168 160 120 168 L120 318 C168 310 222 318 256 344 Z" fill="#fff"/>
+    <path d="M256 196 C290 170 344 160 392 168 L392 318 C344 310 290 318 256 344 Z" fill="#fff"/>
+    <path d="M256 200 V340" stroke="#a21caf" stroke-opacity=".35" stroke-width="4"/>
+    <g fill="none" stroke="#9333ea" stroke-opacity=".38" stroke-width="8" stroke-linecap="round">
+      <path d="M146 204 C178 199 210 204 234 216"/>
+      <path d="M146 234 C178 229 210 234 234 246"/>
+      <path d="M146 264 C178 259 210 264 234 276"/>
+      <path d="M146 294 C170 290 196 293 214 300"/>
+      <path d="M366 204 C334 199 302 204 278 216"/>
+      <path d="M366 234 C334 229 302 234 278 246"/>
+      <path d="M366 264 C334 259 302 264 278 276"/>
+      <path d="M366 294 C342 290 316 293 298 300"/>
+    </g>
+    <!-- Bouton lecture au croisement -->
+    <circle cx="256" cy="389" r="50" fill="url(#g)" stroke="#fff" stroke-width="10"/>
+    <path d="M242 365 V413 L282 389 Z" fill="#fff"/>
+  </g>
 </svg>
+

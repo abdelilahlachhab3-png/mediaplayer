@@ -3,8 +3,10 @@
 Textes prêts à copier dans la Play Console (Croissance → Présence sur le Play Store → Fiche principale).
 Langue par défaut : **français (fr-FR)**. Ajoutez ensuite **anglais (en-US)** et **arabe (ar)** via « Gérer les traductions ».
 
+Nom affiché sous l'icône du téléphone (depuis la version 2.0.3) : **Coran & Audio**.
+
 Fichiers :
-- Icône 512×512 : `icone-512.png`
+- Icône 512×512 : `icone-512.png` (mushaf ouvert sur un porte-Coran avec bouton lecture, sans texte)
 - Bannière (image de présentation) 1024×500 : `banniere-1024x500-fr.png` / `-en` / `-ar`
 - Captures téléphone 1080×2160 : dossiers `captures-fr`, `captures-en`, `captures-ar` (5 par langue)
 
@@ -14,7 +16,7 @@ Fichiers :
 
 **Nom de l'application** (30 max)
 ```
-MediaPlayer : Coran et Audio
+Coran & Audio – MediaPlayer
 ```
 
 **Description courte** (80 max)
@@ -64,7 +66,7 @@ Les récitations proviennent de l'API publique mp3quran.net. MediaPlayer est une
 
 **App name**
 ```
-MediaPlayer: Quran & Audio
+Quran & Audio – MediaPlayer
 ```
 
 **Short description**
@@ -114,7 +116,7 @@ Recitations come from the public mp3quran.net API. MediaPlayer is an independent
 
 **اسم التطبيق**
 ```
-MediaPlayer: القرآن والصوتيات
+مشغل القرآن الكريم والصوتيات
 ```
 
 **الوصف المختصر**
