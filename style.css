@@ -485,6 +485,13 @@ body.dragging .drop-overlay { display: grid; }
   .disc { width: 140px; }
   .library { max-height: none; overflow: visible; }
   .list { overflow: visible; }
+  /* Les onglets restent visibles juste sous le lecteur pendant le défilement
+     (--stage-h = hauteur du lecteur collant, mesurée par app.js) */
+  .tabs {
+    position: sticky; z-index: 9;
+    top: calc(58px + env(safe-area-inset-top) + var(--stage-h, 0px));
+    background: var(--panel); border-radius: var(--radius) var(--radius) 0 0;
+  }
   .lbl { display: none; }
   .btn { padding: 8px 10px; }
   .topbar { gap: 8px; padding-left: 10px; padding-right: 10px; }

@@ -299,7 +299,7 @@ const DB = {
 };
 
 /* ================= Paramètres ================= */
-const APP_VERSION = '2.0.2';
+const APP_VERSION = '2.0.3';
 const SETTINGS_DEFAULT = { theme: 'dark', resume: true, autoNext: true };
 let settings = { ...SETTINGS_DEFAULT };
 try { settings = { ...SETTINGS_DEFAULT, ...JSON.parse(localStorage.getItem('settings') || '{}') }; } catch { /* valeurs par défaut */ }
@@ -2129,6 +2129,17 @@ function syncControlsH() {
 syncControlsH();
 if ('ResizeObserver' in window) new ResizeObserver(syncControlsH).observe(controlsEl);
 else window.addEventListener('resize', syncControlsH);
+
+/* Téléphone : hauteur du lecteur collant → les onglets de la bibliothèque se fixent juste dessous. */
+function syncStageH() {
+  if (stage.classList.contains('fs')) return;
+  const sticky = getComputedStyle(stage).position === 'sticky';
+  document.documentElement.style.setProperty('--stage-h', (sticky ? stage.offsetHeight : 0) + 'px');
+}
+syncStageH();
+if ('ResizeObserver' in window) new ResizeObserver(syncStageH).observe(stage);
+window.addEventListener('resize', syncStageH);
+new MutationObserver(syncStageH).observe(stage, { attributes: true, attributeFilter: ['class'] });
 
 /* ================= Démarrage ================= */
 (async function init() {
